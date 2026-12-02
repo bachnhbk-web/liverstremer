@@ -93,16 +93,21 @@ wss.on('connection', (ws) => {
         if (msg.type === 'start') {
           stopFfmpeg();
           const { youtube, facebook, fps = 30, bitrate = 2200000, isH264 = false, isAac = false } = msg.config || {};
+          const rawOutputs = [];
           const outputs = [];
 
           if (youtube && youtube.url && youtube.key) {
-            outputs.push(`[f=flv:onfail=ignore]${buildRtmpDestination(youtube.url, youtube.key)}`);
+            const dest = buildRtmpDestination(youtube.url, youtube.key);
+            rawOutputs.push(dest);
+            outputs.push(`[f=flv:onfail=ignore]${dest}`);
           }
           if (facebook && facebook.url && facebook.key) {
-            outputs.push(`[f=flv:onfail=ignore]${buildRtmpDestination(facebook.url, facebook.key)}`);
+            const dest = buildRtmpDestination(facebook.url, facebook.key);
+            rawOutputs.push(dest);
+            outputs.push(`[f=flv:onfail=ignore]${dest}`);
           }
 
-          if (outputs.length === 0) {
+          if (rawOutputs.length === 0) {
             sendLog('Chưa có đích phát YouTube hoặc Facebook hợp lệ.', 'error');
             return;
           }
@@ -110,36 +115,31 @@ wss.on('connection', (ws) => {
           const gop = fps * 2;
           const videoBitrateK = `${Math.round(bitrate / 1000)}k`;
           const maxrateK = `${Math.round((bitrate * 1.15) / 1000)}k`;
-          const bufsizeK = `${Math.round((bitrate * 2) / 1000)}k`;
+          const bufsizeK = `${Math.round((bitrate * 1.5) / 1000)}k`;
 
-          const videoArgs = isH264
-            ? ['-c:v', 'copy']
-            : [
-                '-vf', 'scale=-2:480',
-                '-c:v', 'libx264',
-                '-preset', 'ultrafast',
-                '-tune', 'zerolatency',
-                '-pix_fmt', 'yuv420p',
-                '-vsync', '1',
-                '-r', String(fps),
-                '-g', String(gop),
-                '-keyint_min', String(gop),
-                '-sc_threshold', '0',
-                '-b:v', videoBitrateK,
-                '-maxrate', maxrateK,
-                '-bufsize', bufsizeK,
-                '-threads', '0'
-              ];
+          // H.264 Ultrafast + Zerolatency chuẩn Facebook/YouTube (Keyframe đúng 2 giây, tương thích FFmpeg 5/6/7/8)
+          const videoArgs = [
+            '-c:v', 'libx264',
+            '-preset', 'ultrafast',
+            '-tune', 'zerolatency',
+            '-pix_fmt', 'yuv420p',
+            '-r', String(fps),
+            '-g', String(gop),
+            '-keyint_min', String(gop),
+            '-sc_threshold', '0',
+            '-b:v', videoBitrateK,
+            '-maxrate', maxrateK,
+            '-bufsize', bufsizeK,
+            '-threads', '4'
+          ];
 
-          const audioArgs = isAac
-            ? ['-c:a', 'copy']
-            : [
-                '-c:a', 'aac',
-                '-b:a', '128k',
-                '-ar', '44100',
-                '-ac', '2',
-                '-af', 'aresample=async=1:min_hard_comp=0.100000:first_pts=0'
-              ];
+          const audioArgs = [
+            '-c:a', 'aac',
+            '-b:a', '128k',
+            '-ar', '44100',
+            '-ac', '2',
+            '-af', 'aresample=async=1:min_hard_comp=0.100000:first_pts=0'
+          ];
 
           const args = [
             '-fflags', '+genpts+nobuffer+discardcorrupt',
@@ -153,20 +153,40 @@ wss.on('connection', (ws) => {
             '-muxdelay', '0',
             '-muxpreload', '0',
             '-flvflags', 'no_duration_filesize',
-            '-max_muxing_queue_size', '256',
-            '-flags', '+global_header',
-            '-f', 'tee',
+            '-max_muxing_queue_size', '512',
             '-map', '0:v',
             '-map', '0:a?',
-            outputs.join('|')
+            ...(rawOutputs.length === 1
+              ? ['-f', 'flv', rawOutputs[0]]
+              : ['-flags', '+global_header', '-f', 'tee', outputs.join('|')])
           ];
 
-          sendLog(`Đang phát tới ${outputs.length} nền tảng (${isH264 ? 'Chế độ H.264 siêu nhẹ - 0% CPU video' : 'Chế độ nén nhanh 480p'})...`, 'success');
+          sendLog(`Đang phát tới ${rawOutputs.length} nền tảng (H.264 Ultrafast - Keyframe 2 giây)...`, 'success');
+          console.log('[Relay] Spawning ffmpeg ->', rawOutputs.map(u => u.slice(0, 42) + '...').join(', '));
           ffmpeg = spawn('ffmpeg', args);
+          ffmpeg._chunksIn = 0;
+          ffmpeg._bytesIn = 0;
+          let loggedFirstFrame = false;
+          let lastStderr = '';
+
+          // Báo trạng thái sau 5 giây nếu chưa thấy khung hình xuất ra (giúp chẩn đoán ngay lập tức)
+          const diagTimer = setTimeout(() => {
+            if (ffmpeg && !loggedFirstFrame) {
+              const kb = Math.round((ffmpeg._bytesIn || 0) / 1024);
+              sendLog(`⏳ Đã nhận ${ffmpeg._chunksIn || 0} gói (${kb} KB) từ điện thoại. FFmpeg: ${lastStderr || 'đang kết nối Facebook/YouTube...'}`, 'warn');
+            }
+          }, 5000);
 
           ffmpeg.stderr.on('data', (chunk) => {
             const line = chunk.toString().trim();
-            if (line.includes('Error') || line.includes('failed') || line.includes('rtmp')) {
+            if (!line) return;
+            lastStderr = line.slice(0, 160);
+            console.log('[FFmpeg]', line.slice(0, 200));
+            if (!loggedFirstFrame && line.includes('frame=') && line.includes('fps=')) {
+              loggedFirstFrame = true;
+              clearTimeout(diagTimer);
+              sendLog(`✅ Đang đẩy khung hình lên sóng: ${line.slice(0, 120)}`, 'success');
+            } else if (/error|failed|rtmp|invalid|refused|timed out|denied/i.test(line)) {
               sendLog(line.slice(0, 180), 'warn');
             }
           });
@@ -187,7 +207,10 @@ wss.on('connection', (ws) => {
 
     // Dữ liệu video/audio nhị phân từ trình duyệt điện thoại (chống dồn hàng đợi gây trễ 1 phút)
     if (ffmpeg && ffmpeg.stdin.writable) {
-      if (ffmpeg.stdin.writableLength > 512 * 1024) {
+      ffmpeg._chunksIn = (ffmpeg._chunksIn || 0) + 1;
+      ffmpeg._bytesIn = (ffmpeg._bytesIn || 0) + (data.length || 0);
+      // Không bao giờ bỏ qua 15 gói khởi tạo đầu tiên để giữ trọn header video/audio
+      if (ffmpeg._chunksIn > 15 && ffmpeg.stdin.writableLength > 512 * 1024) {
         return;
       }
       ffmpeg.stdin.write(data);

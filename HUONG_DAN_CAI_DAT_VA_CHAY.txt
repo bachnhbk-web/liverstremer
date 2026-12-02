@@ -1,0 +1,54 @@
+========================================================================
+  HUONG DAN CAI DAT & CHAY MAY CHU LIVESTREAM TREN MAY TINH WINDOWS
+  (Dung cho he thong quanlygiaidau.id.vn - Phat Facebook / YouTube)
+========================================================================
+
+YEU CAU TRUOC KHI CAI (CHI LAM 1 LAN TREN MAY MOI):
+- May tinh chay Windows 10 hoac Windows 11, co ket noi Internet (uu tien cam day LAN).
+- Neu may chua co Node.js: tai ban LTS tai https://nodejs.org roi cai Next -> Finish.
+
+------------------------------------------------------------------------
+BUOC 1: GIAI NEN BO CAI DAT
+------------------------------------------------------------------------
+- Giai nen toan bo file zip nay vao 1 thu muc rieng khong dau, khong khoang trang.
+  Vi du: D:\My-relay\
+
+------------------------------------------------------------------------
+BUOC 2: CAI DAT LAN DAU (CHI CAN CHAY 1 LAN DUY NHAT)
+------------------------------------------------------------------------
+1. Mo thu muc D:\My-relay\
+2. Bam dup chuot vao file:   CAI_DAT_LAN_DAU.bat
+3. Script se tu dong:
+   - Kiem tra Node.js
+   - Cai thu vien (npm install)
+   - Tu dong cai FFmpeg (nen video chuan Keyframe 2 giay cho Facebook/YouTube)
+   - Tu dong cai Cloudflare Tunnel (cloudflared)
+4. Khi thay dong "HOAN TAT CAI DAT!", nhan phim bat ky de dong cua so.
+   (Neu vua cai FFmpeg hoac cloudflared lan dau, hay dong han cua so cu truoc khi qua Buoc 3.)
+
+------------------------------------------------------------------------
+BUOC 3: CHAY MAY CHU MOI KHI PHAT LIVE
+------------------------------------------------------------------------
+1. Bam dup chuot vao file:   CHAY_SERVER_LIVE.bat
+2. Se co 2 cua so den tu dong mo len:
+   - Cua so 1: "Live Relay Server (Port 8080)" -> bao "dang chay tai cong 8080"
+   - Cua so 2: Cloudflare Tunnel -> in ra mot duong link dang:
+               https://ten-ngau-nhien.trycloudflare.com
+
+3. Lay link dan vao dien thoai:
+   - Doi "https://" thanh "wss://"
+     Vi du:  wss://ten-ngau-nhien.trycloudflare.com
+   - Mo trang https://quanlygiaidau.id.vn (hoac tab Live cua giai dau) tren dien thoai
+   - Vao tab "Kenh phat" -> dan link wss:// vua doi vao o "May chu Relay"
+   - Dan Khoa luong Facebook / YouTube (nen bat "Khoa luong vinh vien" tren Facebook)
+   - Bat Camera -> Bam "BAT DAU PHAT LIVE"!
+
+------------------------------------------------------------------------
+LUU Y QUAN TRONG DE PHAT MUOT & KHONG MAT KET NOI:
+------------------------------------------------------------------------
+- GIU NGUYEN ca 2 cua so den dang mo trong suot buoi live (khong bam X tat).
+- Tat che do tu ngu man hinh (Sleep) cua Windows khi cam may o nha.
+- Neu chay cho 2 giai dau song song: cai goi nay len 2 may tinh khac nhau,
+  moi may se sinh ra 1 link wss:// rieng biet, khong tranh CPU hay chong cheo nhau.
+- Neu Facebook bao "I/O error": vao Facebook Live Producer lay Khoa luong moi
+  (vi khoa cu da het han sau phien phat truoc).
