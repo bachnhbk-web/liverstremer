@@ -34,7 +34,7 @@
     input[type="range"] { accent-color: #10b981; }
 
     /* Giao diện Quay Ngang Điện Thoại: vừa khít 100% mọi kích thước màn hình (nhỏ đến lớn) */
-    @media (orientation: landscape) and (max-height: 600px) {
+    @media (orientation: landscape) and (max-height: 540px) and (max-width: 960px) {
       html, body {
         height: 100dvh;
         max-height: 100dvh;
@@ -150,7 +150,9 @@
       }
       #liveScoreHud {
         bottom: 6px !important;
-        right: 6px !important;
+        left: 50% !important;
+        right: auto !important;
+        transform: translateX(-50%) !important;
       }
     }
 
@@ -161,6 +163,8 @@
       overflow: hidden !important;
       background: #000 !important;
     }
+    body.fullscreen-live-mode #unifiedMainNav,
+    body.fullscreen-live-mode #streamChannelBar,
     body.fullscreen-live-mode #appHeader,
     body.fullscreen-live-mode #audioMeterBar,
     body.fullscreen-live-mode #quickCamActions,
@@ -197,9 +201,10 @@
       display: inline-flex !important;
     }
     body.fullscreen-live-mode #liveScoreHud {
-      bottom: max(14px, env(safe-area-inset-bottom, 14px)) !important;
-      right: max(16px, env(safe-area-inset-right, 16px)) !important;
-      left: auto !important;
+      bottom: max(16px, env(safe-area-inset-bottom, 16px)) !important;
+      left: 50% !important;
+      right: auto !important;
+      transform: translateX(-50%) !important;
     }
     body.fullscreen-live-mode #hudButtonsRow {
       display: flex !important;
@@ -222,7 +227,18 @@
 </head>
 <body class="min-h-screen flex flex-col selection:bg-emerald-500/30">
 
-  <!-- Top Header -->
+  <!-- Thanh Tab Chính Hợp Nhất: Quản lý giải đấu & Livestream -->
+  <nav id="unifiedMainNav" class="bg-slate-950 border-b border-zinc-800 px-2.5 py-1.5">
+    <div class="max-w-6xl mx-auto flex items-center justify-center gap-2">
+      <a href="./index.html" class="flex-1 max-w-[220px] inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-extrabold text-zinc-200 transition">
+        <span>🏆</span> Quản lý giải đấu
+      </a>
+      <a href="./live.html" class="flex-1 max-w-[220px] inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-gradient-to-r from-red-600 to-orange-600 text-xs font-extrabold text-white shadow-lg shadow-red-900/30 transition">
+        <span>🎥</span> Livestream
+      </a>
+    </div>
+  </nav>
+<!-- Top Header -->
   <header id="appHeader" class="sticky top-0 z-30 glass-panel border-b border-zinc-800 px-3 py-2.5">
     <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -264,6 +280,7 @@
         <div id="stageWrapper" class="relative w-full aspect-video bg-zinc-950 flex items-center justify-center transition-all duration-300 mx-auto">
           <canvas id="studioCanvas" class="w-full h-full object-contain block"></canvas>
           <video id="cameraVideo" class="hidden" autoplay playsinline muted></video>
+          <video id="screenVideo" class="hidden" autoplay playsinline muted></video>
 
           <!-- Empty State -->
           <div id="cameraEmptyOverlay" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-zinc-900/90 to-black/95">
@@ -278,6 +295,10 @@
               <button id="btnStartCamHero" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-sm font-semibold text-white shadow-lg shadow-emerald-900/40 transition">
                 <i data-lucide="camera" class="w-4 h-4"></i>
                 Mở Camera Điện Thoại
+              </button>
+              <button id="btnStartScreenHero" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-sm font-semibold text-white shadow-lg shadow-indigo-900/40 transition">
+                <i data-lucide="monitor" class="w-4 h-4"></i>
+                Live Màn Hình (+ Cam)
               </button>
               <button id="btnStartDemoHero" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-sm font-semibold text-zinc-200 border border-zinc-700 transition">
                 <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
@@ -304,24 +325,33 @@
           </button>
 
           <!-- On-Screen Operator Control HUD (Chỉ hiện trên màn hình máy, KHÔNG lên sóng Live) -->
-          <div id="liveScoreHud" class="absolute bottom-2.5 right-2.5 z-20 flex flex-col items-end gap-1 select-none">
+          <div id="liveScoreHud" class="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 select-none">
             <div id="hudMetaRow" class="flex items-center gap-1.5">
               <span id="hudServeStatus" class="px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[10px] font-bold text-amber-300 shadow">
                 Giao: Đội 1 · T2
               </span>
+              <button id="btnHudLineup" type="button" class="px-2 py-0.5 rounded-full bg-indigo-600/90 hover:bg-indigo-500 backdrop-blur-md border border-indigo-300/30 text-[10px] font-bold text-white active:scale-95 transition" title="Bật/Tắt bảng giới thiệu đội hình ra sân">
+                📋 Đội hình
+              </button>
               <button id="btnToggleHud" type="button" class="px-2 py-0.5 rounded-full bg-black/70 hover:bg-black/90 backdrop-blur-md border border-white/15 text-[10px] font-semibold text-zinc-200 active:scale-95 transition" title="Ẩn/Hiện nút bấm điểm trên màn hình">
                 Ẩn nút
               </button>
             </div>
             <div id="hudButtonsRow" class="flex items-center gap-1.5 bg-black/65 backdrop-blur-md p-1.5 rounded-xl border border-white/15 shadow-2xl">
               <button id="btnHudScorePoint" type="button" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-xs font-extrabold text-white shadow flex items-center gap-1 transition">
-                <span>Ghi điểm</span>
+                <span id="hudPrimaryLabel">Ghi điểm</span>
+              </button>
+              <button id="btnHudClockToggle" type="button" class="hidden px-2.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 active:scale-95 text-xs font-extrabold text-white shadow flex items-center gap-1 tabular-nums transition">
+                <span id="hudClockLabel">▶ 00:00</span>
               </button>
               <button id="btnHudSwitchServe" type="button" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-xs font-extrabold text-zinc-950 shadow flex items-center gap-1 transition">
                 <span id="hudSwitchServeLabel">Đổi giao</span>
               </button>
               <button id="btnHudUndo" type="button" class="px-2.5 py-2 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 active:scale-95 text-xs font-bold text-zinc-200 border border-white/10 transition" title="Hoàn tác 1 bước">
                 ↺
+              </button>
+              <button id="btnHudReplay" type="button" class="px-2.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-xs font-extrabold text-white shadow flex items-center gap-1 transition" title="Phát quay chậm 5 giây gần nhất (0.4x)">
+                <span id="hudReplayLabel">⏪ Quay chậm</span>
               </button>
             </div>
           </div>
@@ -378,9 +408,82 @@
         </button>
       </div>
 
+      <!-- Thanh Live Màn Hình + Tích Camera Trước/Sau + Bật/Tắt nhanh Bảng điểm & Chữ chạy + Chạy ngầm -->
+      <div id="screenPipQuickBar" class="glass-panel rounded-2xl p-2.5 space-y-2 border border-indigo-500/35">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btnToggleScreenMode" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-xs font-extrabold text-white shadow transition">
+              <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
+              <span id="btnToggleScreenLabel">🖥️ Live Màn Hình</span>
+            </button>
+            <select id="screenPipCamMode" class="px-2 py-1.5 rounded-xl bg-zinc-950 border border-zinc-700 text-[11px] font-bold text-sky-300" title="Tích hợp Camera khi Live màn hình">
+              <option value="off">📷 Cam góc: Tắt</option>
+              <option value="front">🤳 Cam Trước (Tích vào)</option>
+              <option value="back">📷 Cam Sau (Tích vào)</option>
+            </select>
+            <select id="screenPipLayout" class="px-2 py-1.5 rounded-xl bg-zinc-950 border border-zinc-700 text-[11px] font-bold text-amber-300" title="Vị trí Camera">
+              <option value="br">↘ Góc Phải Dưới</option>
+              <option value="bl">↙ Góc Trái Dưới</option>
+              <option value="tr">↗ Góc Phải Trên</option>
+              <option value="tl">↖ Góc Trái Trên</option>
+              <option value="full">⛶ Full Camera</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-emerald-300 cursor-pointer select-none">
+              <input id="quickToggleScoreboard" type="checkbox" checked class="accent-emerald-500 rounded" />
+              <span>Bảng tỉ số</span>
+            </label>
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-amber-300 cursor-pointer select-none">
+              <input id="quickToggleTicker" type="checkbox" checked class="accent-amber-500 rounded" />
+              <span>Chạy chữ</span>
+            </label>
+          </div>
+        </div>
+        
+        <!-- Bộ ghi điểm đầy đủ hiện ngay tại chế độ Live Màn Hình khi tích Bảng tỉ số -->
+        <div id="screenInlineScorePanel" class="pt-2 border-t border-zinc-800/90 space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-2 rounded-xl bg-zinc-950/90 border border-zinc-800 space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span id="scrTeam1Lbl" class="text-[11px] font-bold text-emerald-300 truncate">Đội 1</span>
+                <button id="btnScrServe1" type="button" class="px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950 text-[10px] font-extrabold">Giao</button>
+              </div>
+              <div class="flex items-center justify-between gap-1">
+                <button id="btnScrM1" type="button" class="w-7 h-7 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200">-1</button>
+                <span id="scrScore1Val" class="text-xl font-black tabular-nums text-emerald-400">0</span>
+                <button id="btnScrP1" type="button" class="w-8 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white">+1</button>
+              </div>
+            </div>
+            <div class="p-2 rounded-xl bg-zinc-950/90 border border-zinc-800 space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span id="scrTeam2Lbl" class="text-[11px] font-bold text-sky-300 truncate">Đội 2</span>
+                <button id="btnScrServe2" type="button" class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px] font-bold">Giao</button>
+              </div>
+              <div class="flex items-center justify-between gap-1">
+                <button id="btnScrM2" type="button" class="w-7 h-7 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200">-1</button>
+                <span id="scrScore2Val" class="text-xl font-black tabular-nums text-sky-400">0</span>
+                <button id="btnScrP2" type="button" class="w-8 h-7 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-extrabold text-white">+1</button>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnScrAutoPoint" type="button" class="flex-1 min-w-[84px] py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-[11px] font-extrabold text-white shadow">Ghi điểm</button>
+            <button id="btnScrSwitchServe" type="button" class="flex-1 min-w-[84px] py-1.5 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-[11px] font-extrabold text-zinc-950 shadow">Đổi giao</button>
+            <button id="btnScrHand1" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-[10px] font-bold">Tay 1</button>
+            <button id="btnScrHand2" type="button" class="px-2 py-1.5 rounded-lg bg-amber-500 text-zinc-950 text-[10px] font-bold">Tay 2</button>
+            <button id="btnScrUndo" type="button" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold" title="Hoàn tác">↺</button>
+            <button id="btnScrLineup" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold" title="Đội hình ra sân">📋 Đội hình</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Broadcast & Record Buttons -->
       <div id="broadcastBar" class="glass-panel rounded-2xl p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-        <button id="btnGoLive" type="button" class="flex-1 flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-[0.99] text-sm sm:text-base font-bold text-white shadow-lg shadow-red-900/40 transition">
+        <button id="btnQuickOpenFbLogin" type="button" onclick="const t=document.querySelector('[data-tab=\'tab-platforms\']'); if(t) t.click(); setTimeout(()=>{ const el=document.getElementById('fbAppIdInput'); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus(); } }, 150);" class="px-3 py-3 rounded-xl bg-blue-600/90 hover:bg-blue-500 active:scale-95 text-xs font-extrabold text-white shadow transition whitespace-nowrap" title="Đăng nhập Facebook trực tiếp để tự phát Live">
+            🔵 FB
+          </button>
+          <button id="btnGoLive" type="button" class="flex-1 flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-[0.99] text-sm sm:text-base font-bold text-white shadow-lg shadow-red-900/40 transition">
           <i data-lucide="radio" class="w-5 h-5"></i>
           <span id="goLiveText">BẮT ĐẦU PHÁT LIVE</span>
         </button>
@@ -436,6 +539,10 @@
                 <i data-lucide="link-2" class="w-4 h-4 text-amber-400"></i>
                 Liên Kết Pickleball Manager
               </h3>
+              <label class="flex items-center gap-1.5 mt-1.5 text-[11px] font-bold text-emerald-300 cursor-pointer select-none">
+                <input id="autoStartOnAdminAllow" type="checkbox" checked class="accent-emerald-500 rounded" />
+                <span>Tự động phát Live khi Admin bấm "🎥 Cho Live"</span>
+              </label>
               <p id="fbManagerStatus" class="text-[11px] text-amber-300 mt-0.5">Đang kết nối Firebase...</p>
             </div>
             <label class="relative inline-flex items-center cursor-pointer shrink-0">
@@ -491,6 +598,15 @@
                 <option value="bl">Trái Dưới</option>
               </select>
             </div>
+            <div id="scoreSportRow" class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold text-zinc-400">Môn / Kiểu bảng:</span>
+              <select id="scoreSport" class="flex-1 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-emerald-500/40 text-xs font-bold text-emerald-300">
+                <option value="pickleball" selected>🏓 Pickleball (Set · Điểm · Tay 1/2)</option>
+                <option value="football">⚽ Bóng đá (Tỉ số · Đồng hồ hiệp)</option>
+                <option value="badminton">🏸 Cầu lông / Bóng chuyền / Bóng bàn</option>
+                <option value="basketball">🏀 Bóng rổ / Đa năng (Hiệp · Đồng hồ)</option>
+              </select>
+            </div>
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] font-semibold text-zinc-400">Màu bảng điểm:</span>
               <select id="scoreTheme" class="flex-1 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-semibold text-sky-300">
@@ -499,6 +615,48 @@
                 <option value="crimson-navy">Đỏ Đô · Xanh Đêm</option>
                 <option value="violet-cyan">Tím Đậm · Xanh Cyan</option>
               </select>
+            </div>
+            <!-- Đồng hồ & Hiệp thi đấu (hiện khi chọn Bóng đá / Bóng rổ) -->
+            <div id="sportClockControls" class="hidden p-2.5 rounded-xl bg-zinc-950/90 border border-sky-500/30 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <select id="matchPeriodSelect" class="px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-bold text-amber-300">
+                  <option value="H1">Hiệp 1 (H1)</option>
+                  <option value="HT">Giữa hiệp (HT)</option>
+                  <option value="H2">Hiệp 2 (H2)</option>
+                  <option value="HP1">Hiệp phụ 1</option>
+                  <option value="HP2">Hiệp phụ 2</option>
+                  <option value="PEN">Luân lưu</option>
+                  <option value="FT">Hết giờ (FT)</option>
+                </select>
+                <div id="matchClockDisplay" class="px-2.5 py-1 rounded-lg bg-black border border-zinc-700 text-sm font-black tabular-nums text-emerald-400">00:00</div>
+                <div id="extraTimeWrap" class="flex items-center gap-1">
+                  <span class="text-[10px] text-zinc-400">Bù:</span>
+                  <select id="matchExtraTime" class="px-1.5 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-amber-300">
+                    <option value="0">+0'</option>
+                    <option value="1">+1'</option>
+                    <option value="2">+2'</option>
+                    <option value="3">+3'</option>
+                    <option value="4">+4'</option>
+                    <option value="5">+5'</option>
+                    <option value="6">+6'</option>
+                    <option value="7">+7'</option>
+                    <option value="8">+8'</option>
+                    <option value="10">+10'</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-5 gap-1.5">
+                <button id="btnClockToggle" type="button" class="col-span-2 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-extrabold text-white">▶ Chạy giờ</button>
+                <button id="btnClockReset" type="button" class="py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-200">↺ 00:00</button>
+                <button id="btnClockMinus1" type="button" class="py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-200">-1p</button>
+                <button id="btnClockPlus1" type="button" class="py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-200">+1p</button>
+              </div>
+              <div id="basketballQuickWrap" class="hidden grid grid-cols-4 gap-1.5 pt-1 border-t border-zinc-800">
+                <button id="btnBballT1P2" type="button" class="py-1 rounded-lg bg-emerald-700/80 text-[11px] font-bold text-white">Đ1 +2</button>
+                <button id="btnBballT1P3" type="button" class="py-1 rounded-lg bg-emerald-600 text-[11px] font-bold text-white">Đ1 +3</button>
+                <button id="btnBballT2P2" type="button" class="py-1 rounded-lg bg-sky-700/80 text-[11px] font-bold text-white">Đ2 +2</button>
+                <button id="btnBballT2P3" type="button" class="py-1 rounded-lg bg-sky-600 text-[11px] font-bold text-white">Đ2 +3</button>
+              </div>
             </div>
           </div>
 
@@ -562,6 +720,29 @@
             </div>
           </div>
         </div>
+
+        <!-- GIỚI THIỆU ĐỘI HÌNH RA SÂN LÚC BAN ĐẦU -->
+        <div class="p-3 rounded-2xl bg-zinc-900/80 border border-indigo-500/30 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-indigo-300">📋 Giới thiệu Đội hình ra sân</span>
+            <button id="btnToggleLineup" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-[11px] font-extrabold text-white shadow transition">
+              📋 Hiện Đội hình lên sóng
+            </button>
+          </div>
+          <input id="lineupTitle" type="text" value="ĐỘI HÌNH RA SÂN" placeholder="Tiêu đề (vd: ĐỘI HÌNH RA SÂN)" class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-amber-300" />
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <label class="text-[10px] font-bold text-emerald-400">Đội hình Đội 1 (mỗi dòng 1 người)</label>
+              <textarea id="lineupTeam1" rows="4" placeholder="1. Cầu thủ A&#10;2. Cầu thủ B..." class="w-full px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-100 leading-snug">1. Nguyễn Văn A
+2. Trần Văn B</textarea>
+            </div>
+            <div class="space-y-1">
+              <label class="text-[10px] font-bold text-sky-400">Đội hình Đội 2 (mỗi dòng 1 người)</label>
+              <textarea id="lineupTeam2" rows="4" placeholder="1. Cầu thủ C&#10;2. Cầu thủ D..." class="w-full px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-100 leading-snug">1. Lê Văn C
+2. Phạm Văn D</textarea>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- TAB 2: PLATFORMS (YouTube + Facebook) -->
@@ -609,6 +790,49 @@
               <div class="w-10 h-5 bg-zinc-700 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
             </label>
           </div>
+          
+          <!-- Đăng nhập trực tiếp Facebook (mở cửa sổ Facebook chính thức nhập Email / SĐT + Mật khẩu) -->
+          <div class="p-2.5 rounded-xl bg-blue-950/35 border border-blue-500/35 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-extrabold text-blue-300">🔵 Đăng nhập Facebook (Email / SĐT)</span>
+              <span id="fbAuthStatusBadge" class="text-[10px] font-bold text-zinc-400">Chưa đăng nhập</span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="btnFbDirectLogin" type="button" class="flex-1 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 active:scale-95 text-xs font-extrabold text-white whitespace-nowrap shadow transition">
+                🔵 Đăng nhập Facebook bằng Email / SĐT
+              </button>
+              <button id="btnToggleFbAppId" type="button" onclick="const w=document.getElementById('fbAppIdWrap'); if(w) w.classList.toggle('hidden');" class="px-2.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-300 whitespace-nowrap transition" title="Cài đặt Facebook App ID (chỉ cần 1 lần)">
+                ⚙️ App ID
+              </button>
+              <button id="btnFbDirectLogout" type="button" class="hidden px-2.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-zinc-300 whitespace-nowrap transition">
+                Thoát
+              </button>
+            </div>
+            <div id="fbAppIdWrap" class="hidden space-y-1 pt-1 border-t border-blue-500/20">
+              <label class="text-[10px] text-zinc-400 block">Facebook App ID (tạo miễn phí 1 lần tại developers.facebook.com):</label>
+              <input id="fbAppIdInput" type="text" placeholder="Dán mã Facebook App ID (vd: 123456789012345)" class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-200 focus:outline-none focus:border-blue-500" />
+            </div>
+            <div id="fbLoggedInOptions" class="hidden space-y-2 pt-1 border-t border-blue-500/20">
+              <div class="grid grid-cols-2 gap-1.5">
+                <select id="fbTargetSelect" class="px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-[11px] font-bold text-white">
+                  <option value="me">👤 Trang cá nhân (Tường nhà)</option>
+                </select>
+                <select id="fbPrivacySelect" class="px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-[11px] font-bold text-sky-300">
+                  <option value="EVERYONE">🌍 Công khai</option>
+                  <option value="ALL_FRIENDS">👥 Bạn bè</option>
+                  <option value="SELF">🔒 Chỉ mình tôi (Test)</option>
+                </select>
+              </div>
+              <input id="fbLiveTitleInput" type="text" placeholder="Tiêu đề bài Livestream (tự lấy theo Giải/Trận nếu để trống)" class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-100" />
+              <label class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300 cursor-pointer select-none">
+                <input id="fbAutoGoLiveChk" type="checkbox" checked class="accent-blue-500 rounded" />
+                <span>Tự động phát luôn (không cần mở Live Producer)</span>
+              </label>
+            </div>
+            <p class="text-[10px] text-zinc-400 leading-snug">
+              Khi bấm đăng nhập sẽ mở cửa sổ Facebook chính thức để bạn nhập Email/SĐT + Mật khẩu. Nếu chưa tạo App ID, chỉ cần dán Khóa luồng ở ô dưới.
+            </p>
+          </div>
           <input id="fbUrl" type="text" value="rtmps://live-api-s.facebook.com:443/rtmp/" class="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 focus:outline-none focus:border-blue-500" />
           <div class="relative">
             <input id="fbKey" type="password" placeholder="Khóa luồng Facebook (FB-xxxx...)" class="w-full pl-3 pr-9 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-blue-500" />
@@ -625,7 +849,7 @@
               <label class="text-[11px] font-semibold text-zinc-300">Địa chỉ Máy chủ Relay (WSS)</label>
               <button id="btnAutoFillRelay" type="button" class="text-[11px] text-sky-400 hover:text-sky-300 font-semibold">Tự điền theo trang này</button>
             </div>
-            <input id="relayUrl" type="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="wss://liverstremer.onrender.com" class="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-sky-500" />
+            <input id="relayUrl" type="url" value="wss://liverstremer.onrender.com" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="wss://liverstremer.onrender.com" class="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-sky-500" />
           </div>
           <div class="grid grid-cols-2 gap-2.5 pt-1 border-t border-zinc-800">
             <div>
@@ -761,6 +985,64 @@
     </section>
   </main>
 
+  <!-- Replay Preview Modal (Xem trước quay chậm & chọn thời gian trước khi phát lên sóng) -->
+  <div id="replayPreviewModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto" style="z-index: 99999 !important;">
+    <div class="w-full max-w-2xl max-h-[94dvh] overflow-y-auto rounded-2xl bg-zinc-900 border border-rose-500/50 p-3 space-y-2.5 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5">⏪ Xem trước Quay chậm</h3>
+          <p id="replayPreviewInfo" class="text-[11px] text-zinc-400">Luồng Live chính vẫn đang phát bình thường</p>
+        </div>
+        <button id="btnCloseReplayModal" type="button" class="w-7 h-7 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-sm">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+        <div class="space-y-2">
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-zinc-950 border border-zinc-700 flex items-center justify-center">
+            <canvas id="replayPreviewCanvas" width="426" height="240" class="w-full h-full object-contain block"></canvas>
+            <div id="replayPreviewBadge" class="absolute top-1.5 right-1.5 px-2 py-0.5 rounded bg-rose-600/95 text-[10px] font-extrabold text-white shadow">XEM TRƯỚC · 5s · 0.4x</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnReplayPreviewPlayPause" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white">⏸</button>
+            <input id="replayPreviewScrubber" type="range" min="0" max="50" value="0" class="flex-1 accent-rose-500 h-1.5" />
+            <span id="replayPreviewTimeText" class="text-[11px] font-bold tabular-nums text-zinc-300 w-12 text-right">0.0s</span>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="space-y-1">
+            <label class="text-[11px] font-bold text-zinc-400">Thời gian quay lại</label>
+            <select id="replayDurationSelect" class="w-full px-2.5 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs font-bold text-amber-300">
+              <option value="3">3 giây gần nhất</option>
+              <option value="5" selected>5 giây gần nhất</option>
+              <option value="8">8 giây gần nhất</option>
+              <option value="10">10 giây gần nhất</option>
+              <option value="15">15 giây gần nhất</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] font-bold text-zinc-400">Tốc độ phát chậm</label>
+            <select id="replaySpeedSelect" class="w-full px-2.5 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs font-bold text-sky-300">
+              <option value="0.25">0.25x (Siêu chậm)</option>
+              <option value="0.4" selected>0.4x (Chuẩn TV)</option>
+              <option value="0.5">0.5x (Chậm vừa)</option>
+              <option value="0.75">0.75x (Hơi chậm)</option>
+              <option value="1">1.0x (Tốc độ thường)</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btnCancelReplayPreview" type="button" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 transition">
+              ✕ Hủy bỏ
+            </button>
+            <button id="btnBroadcastReplayNow" type="button" class="py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 hover:from-rose-500 hover:to-amber-400 active:scale-95 text-xs font-extrabold text-white shadow-lg transition">
+              📡 Phát lên sóng Live
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- QR Share Modal (Chia sẻ đếm điểm cho máy khác qua quét mã QR) -->
   <div id="refQrModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-xs rounded-2xl bg-zinc-900 border border-zinc-700 p-4 text-center space-y-3 shadow-2xl">
@@ -790,6 +1072,23 @@
   <script>
     (function () {
       'use strict';
+
+      const __urlParams = new URLSearchParams(window.location.search);
+      const URL_TOUR_ID = (__urlParams.get('tourId') || '').trim().replace(/[.#$\[\]\/]/g, '_');
+      const URL_TOUR_NAME = (__urlParams.get('tourName') || '').trim();
+      const IS_EMBEDDED_TAB = __urlParams.get('embedded') === '1';
+      const LIVE_CFG_STORAGE_KEY = URL_TOUR_ID ? ('pb_live_cfg_v2_' + URL_TOUR_ID) : 'pb_live_cfg_v2';
+      if (IS_EMBEDDED_TAB) {
+        const navEl = document.getElementById('unifiedMainNav');
+        if (navEl) navEl.style.display = 'none';
+      }
+      if (URL_TOUR_ID) {
+        // Kích hoạt từ Cài đặt giải đấu -> chỉ dùng bảng điểm Pickleball, ẩn chọn môn khác
+        const sportRowEl = document.getElementById('scoreSportRow');
+        if (sportRowEl) sportRowEl.style.display = 'none';
+        const clockWrapEl = document.getElementById('sportClockControls');
+        if (clockWrapEl) clockWrapEl.style.display = 'none';
+      }
 
       const state = {
         mode: 'idle',
@@ -821,6 +1120,7 @@
         scoreHistory: [],
         hudCollapsed: false,
         match: {
+          sport: 'pickleball',
           tournament: 'GIẢI PICKLEBALL OPEN',
           category: 'BÁN KẾT ĐÔI NAM PRO',
           team1: 'Bách / Nam',
@@ -830,13 +1130,17 @@
           set1: 0,
           set2: 0,
           servingTeam: 1,
-          serverHand: 2
+          serverHand: 2,
+          period: 'H1',
+          clockSeconds: 0,
+          clockRunning: false,
+          extraTime: 0
         }
       };
 
       const QUALITY_PRESETS = {
-        '480p': { w: 854, h: 480, bps: 1500000 },
-        '720p': { w: 1280, h: 720, bps: 2200000 },
+        '480p': { w: 854, h: 480, bps: 1100000 },
+        '720p': { w: 1280, h: 720, bps: 1800000 },
         '1080p': { w: 1920, h: 1080, bps: 4000000 }
       };
 
@@ -888,7 +1192,14 @@
         tournamentName: document.getElementById('tournamentName'),
         matchCategory: document.getElementById('matchCategory'),
         scorePos: document.getElementById('scorePos'),
+        scoreSport: document.getElementById('scoreSport'),
         scoreTheme: document.getElementById('scoreTheme'),
+        sportClockControls: document.getElementById('sportClockControls'),
+        matchPeriodSelect: document.getElementById('matchPeriodSelect'),
+        matchClockDisplay: document.getElementById('matchClockDisplay'),
+        matchExtraTime: document.getElementById('matchExtraTime'),
+        extraTimeWrap: document.getElementById('extraTimeWrap'),
+        basketballQuickWrap: document.getElementById('basketballQuickWrap'),
         team1Name: document.getElementById('team1Name'),
         team2Name: document.getElementById('team2Name'),
         localScore1: document.getElementById('localScore1'),
@@ -968,7 +1279,7 @@
 
       function saveSettings() {
         try {
-          localStorage.setItem('pb_live_cfg_v2', JSON.stringify({
+          localStorage.setItem(LIVE_CFG_STORAGE_KEY, JSON.stringify({
             ytEnabled: els.ytEnabled.checked,
             ytUrl: els.ytUrl.value,
             ytKey: els.ytKey.value,
@@ -988,7 +1299,7 @@
 
       function loadSettings() {
         try {
-          const raw = localStorage.getItem('pb_live_cfg_v2');
+          const raw = localStorage.getItem(LIVE_CFG_STORAGE_KEY);
           if (!raw) return;
           const d = JSON.parse(raw);
           if (typeof d.ytEnabled === 'boolean') els.ytEnabled.checked = d.ytEnabled;
@@ -1013,11 +1324,19 @@
         } catch (e) {}
       }
 
-      // Auto-fill Relay if hosted on Render / HTTPS
+      const DEFAULT_RELAY_WSS = 'wss://liverstremer.onrender.com';
+
+      // Tự động trỏ về máy chủ Relay Render khi chạy giao diện trên Firebase Hosting
       function autoFillRelayIfHosted() {
-        if (!els.relayUrl.value.trim() && /^https?:$/i.test(location.protocol) && location.host) {
-          const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-          els.relayUrl.value = `${proto}//${location.host}`;
+        const cur = els.relayUrl.value.trim();
+        const isFirebaseOrStatic = /web\.app$|firebaseapp\.com$|vercel\.app$|netlify\.app$|github\.io$|quanlygiaidau\.id\.vn$/i.test(location.hostname);
+        if (!cur || (isFirebaseOrStatic && cur.includes(location.host))) {
+          if (!isFirebaseOrStatic && /^https?:$/i.test(location.protocol) && /onrender\.com$|localhost|127\.0\.0\.1/i.test(location.hostname)) {
+            const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            els.relayUrl.value = `${proto}//${location.host}`;
+          } else {
+            els.relayUrl.value = DEFAULT_RELAY_WSS;
+          }
         }
       }
 
@@ -1045,18 +1364,73 @@
           ? 'px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 text-[11px] font-bold'
           : 'px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 text-[11px] font-bold';
 
+        const sport = state.match.sport || 'pickleball';
+        if (els.scoreSport && els.scoreSport.value !== sport) els.scoreSport.value = sport;
+        const isTimedSport = sport === 'football' || sport === 'basketball';
+        if (els.sportClockControls) els.sportClockControls.classList.toggle('hidden', !isTimedSport);
+        if (els.extraTimeWrap) els.extraTimeWrap.classList.toggle('hidden', sport !== 'football');
+        if (els.basketballQuickWrap) els.basketballQuickWrap.classList.toggle('hidden', sport !== 'basketball');
+
+        const secs = Math.max(0, Number(state.match.clockSeconds) || 0);
+        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+        const ss = String(secs % 60).padStart(2, '0');
+        const clockStr = `${mm}:${ss}`;
+        if (els.matchClockDisplay) els.matchClockDisplay.textContent = clockStr;
+        const btnClockToggle = document.getElementById('btnClockToggle');
+        if (btnClockToggle) {
+          btnClockToggle.textContent = state.match.clockRunning ? '⏸ Tạm dừng' : '▶ Chạy giờ';
+          btnClockToggle.className = state.match.clockRunning
+            ? 'col-span-2 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[11px] font-extrabold text-zinc-950'
+            : 'col-span-2 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-extrabold text-white';
+        }
+        if (els.matchExtraTime) els.matchExtraTime.value = String(state.match.extraTime || 0);
+
         // Cập nhật nhãn động trên nút nổi màn hình (chỉ hiện trên máy, không phát sóng)
         const hudStatus = document.getElementById('hudServeStatus');
+        const hudPrimaryLbl = document.getElementById('hudPrimaryLabel');
         const hudSwitchLbl = document.getElementById('hudSwitchServeLabel');
+        const hudClockBtn = document.getElementById('btnHudClockToggle');
+        const hudClockLbl = document.getElementById('hudClockLabel');
+        const btnAutoScore = document.getElementById('btnAutoScorePoint');
         const btnAutoSwitch = document.getElementById('btnAutoSwitchServe');
-        const servingName = (state.match.servingTeam === 1 ? state.match.team1 : state.match.team2) || `Đội ${state.match.servingTeam}`;
-        const shortName = servingName.length > 14 ? servingName.slice(0, 14) + '…' : servingName;
-        const isHand1 = Number(state.match.serverHand) === 1;
-        if (hudStatus) {
-          hudStatus.textContent = `Giao: ${shortName} · T${isHand1 ? 1 : 2} (${state.match.score1}-${state.match.score2})`;
+
+        const t1Short = (state.match.team1 || 'Đội 1').slice(0, 10);
+        const t2Short = (state.match.team2 || 'Đội 2').slice(0, 10);
+        if (hudClockBtn) hudClockBtn.classList.toggle('hidden', !isTimedSport);
+        if (hudClockLbl) hudClockLbl.textContent = `${state.match.clockRunning ? '⏸' : '▶'} ${clockStr}`;
+
+        if (sport === 'pickleball') {
+          const servingName = (state.match.servingTeam === 1 ? state.match.team1 : state.match.team2) || `Đội ${state.match.servingTeam}`;
+          const shortName = servingName.length > 14 ? servingName.slice(0, 14) + '…' : servingName;
+          const isHand1 = Number(state.match.serverHand) === 1;
+          if (hudStatus) hudStatus.textContent = `Giao: ${shortName} · T${isHand1 ? 1 : 2} (${state.match.score1}-${state.match.score2})`;
+          if (hudPrimaryLbl) hudPrimaryLbl.textContent = 'Ghi điểm';
+          if (hudSwitchLbl) hudSwitchLbl.textContent = 'Đổi giao';
+          if (btnAutoScore) btnAutoScore.textContent = 'Ghi điểm';
+          if (btnAutoSwitch) btnAutoSwitch.textContent = 'Đổi giao';
+        } else if (sport === 'football') {
+          const extraStr = Number(state.match.extraTime) > 0 ? ` +${state.match.extraTime}'` : '';
+          if (hudStatus) hudStatus.textContent = `⚽ ${state.match.period || 'H1'} · ${clockStr}${extraStr} (${state.match.score1}-${state.match.score2})`;
+          if (hudPrimaryLbl) hudPrimaryLbl.textContent = `+1 ${t1Short}`;
+          if (hudSwitchLbl) hudSwitchLbl.textContent = `+1 ${t2Short}`;
+          if (btnAutoScore) btnAutoScore.textContent = `+1 ${t1Short}`;
+          if (btnAutoSwitch) btnAutoSwitch.textContent = `+1 ${t2Short}`;
+        } else if (sport === 'basketball') {
+          if (hudStatus) hudStatus.textContent = `🏀 ${state.match.period || 'Q1'} · ${clockStr} (${state.match.score1}-${state.match.score2})`;
+          if (hudPrimaryLbl) hudPrimaryLbl.textContent = `+1 ${t1Short}`;
+          if (hudSwitchLbl) hudSwitchLbl.textContent = `+1 ${t2Short}`;
+          if (btnAutoScore) btnAutoScore.textContent = `+1 ${t1Short}`;
+          if (btnAutoSwitch) btnAutoSwitch.textContent = `+1 ${t2Short}`;
+        } else {
+          // Cầu lông / Bóng chuyền / Bóng bàn (Rally scoring)
+          const servingName = (state.match.servingTeam === 1 ? state.match.team1 : state.match.team2) || `Đội ${state.match.servingTeam}`;
+          const shortName = servingName.length > 12 ? servingName.slice(0, 12) + '…' : servingName;
+          if (hudStatus) hudStatus.textContent = `🏸 Giao: ${shortName} (${state.match.score1}-${state.match.score2})`;
+          if (hudPrimaryLbl) hudPrimaryLbl.textContent = `+1 ${t1Short}`;
+          if (hudSwitchLbl) hudSwitchLbl.textContent = `+1 ${t2Short}`;
+          if (btnAutoScore) btnAutoScore.textContent = `+1 ${t1Short}`;
+          if (btnAutoSwitch) btnAutoSwitch.textContent = `+1 ${t2Short}`;
         }
-        if (hudSwitchLbl) hudSwitchLbl.textContent = 'Đổi giao';
-        if (btnAutoSwitch) btnAutoSwitch.textContent = 'Đổi giao';
       }
 
       function pushScoreSnapshot() {
@@ -1073,23 +1447,35 @@
 
       function autoScoreActiveTeam() {
         pushScoreSnapshot();
-        if (state.match.servingTeam === 1) {
-          state.match.score1++;
+        const sport = state.match.sport || 'pickleball';
+        if (sport === 'pickleball') {
+          if (state.match.servingTeam === 1) {
+            state.match.score1 = (Number(state.match.score1) || 0) + 1;
+          } else {
+            state.match.score2 = (Number(state.match.score2) || 0) + 1;
+          }
         } else {
-          state.match.score2++;
+          // Bóng đá / Cầu lông / Bóng chuyền / Bóng bàn / Bóng rổ: nút trái = +1 Đội 1
+          state.match.score1 = (Number(state.match.score1) || 0) + 1;
+          if (sport === 'badminton') state.match.servingTeam = 1;
         }
         broadcastLocalScore();
       }
 
       function autoSwitchServeOrHand() {
         pushScoreSnapshot();
-        if (Number(state.match.serverHand) === 1) {
-          // Tay 1 mất giao -> chuyển sang Tay 2 cùng đội
-          state.match.serverHand = 2;
+        const sport = state.match.sport || 'pickleball';
+        if (sport === 'pickleball') {
+          if (Number(state.match.serverHand) === 1) {
+            state.match.serverHand = 2;
+          } else {
+            state.match.servingTeam = state.match.servingTeam === 1 ? 2 : 1;
+            state.match.serverHand = 1;
+          }
         } else {
-          // Tay 2 mất giao -> đổi giao sang đội kia, bắt đầu từ Tay 1
-          state.match.servingTeam = state.match.servingTeam === 1 ? 2 : 1;
-          state.match.serverHand = 1;
+          // Bóng đá / Cầu lông / Bóng chuyền / Bóng bàn / Bóng rổ: nút phải = +1 Đội 2
+          state.match.score2 = (Number(state.match.score2) || 0) + 1;
+          if (sport === 'badminton') state.match.servingTeam = 2;
         }
         broadcastLocalScore();
       }
@@ -1126,10 +1512,7 @@
         els.roomCodeInput.value = state.roomId;
         saveSettings();
 
-        let wsTarget = normalizeWssUrl(els.relayUrl.value);
-        if (!wsTarget && /^https?:$/i.test(location.protocol) && location.host) {
-          wsTarget = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`;
-        }
+        let wsTarget = normalizeWssUrl(els.relayUrl.value) || DEFAULT_RELAY_WSS;
         if (!wsTarget || (!wsTarget.startsWith('wss://') && !wsTarget.startsWith('ws://'))) {
           els.refSyncStatus.textContent = 'Nhập URL Relay (wss://) để nối Trọng tài từ xa';
           return;
@@ -1167,9 +1550,10 @@
       }
 
       function syncCanvasSize() {
+        if (state.isLive) return; // Khóa kích thước canvas khi đang Live để không làm ngắt MediaRecorder / Facebook
         const dim = getCanvasDimensions();
-        els.canvas.width = dim.w;
-        els.canvas.height = dim.h;
+        if (els.canvas.width !== dim.w) els.canvas.width = dim.w;
+        if (els.canvas.height !== dim.h) els.canvas.height = dim.h;
         if (state.orientation === 'portrait') {
           els.stageWrapper.classList.remove('aspect-video');
           els.stageWrapper.classList.add('aspect-[9/16]', 'max-w-[300px]');
@@ -1258,8 +1642,6 @@
       }
 
       async function enterWideLandscapeMode() {
-        state.orientation = 'landscape';
-        syncCanvasSize();
         try {
           if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
             await document.documentElement.requestFullscreen().catch(() => {});
@@ -1268,6 +1650,14 @@
             await screen.orientation.lock('landscape').catch(() => {});
           }
         } catch (e) {}
+        if (state.isLive) {
+          // Đang phát Live: chỉ xoay giao diện/toàn màn hình, TUYỆT ĐỐI không khởi động lại camera hay đổi canvas
+          if (els.video && els.video.paused) els.video.play().catch(() => {});
+          showToast('Đã xoay ngang an toàn (giữ nguyên kết nối Live)');
+          return;
+        }
+        state.orientation = 'landscape';
+        syncCanvasSize();
         if (state.mode === 'camera') {
           startCamera();
         }
@@ -1313,10 +1703,26 @@
             } catch (e) {}
           }
 
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: videoConstraints,
-            audio: audioConstraints
-          });
+          let stream = null;
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: videoConstraints,
+              audio: audioConstraints
+            });
+          } catch (audioOrWideErr) {
+            // Fallback: nếu thiết bị mic chọn riêng hoặc camera góc rộng lỗi, thử lại với cấu hình chuẩn có bật micro
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: state.facingMode }, width: { ideal: dim.w }, height: { ideal: dim.h } },
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+              });
+            } catch (e2) {
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: state.facingMode } },
+                audio: true
+              });
+            }
+          }
           refreshAudioDevicesList();
 
           state.stream = stream;
@@ -1324,7 +1730,15 @@
           els.video.srcObject = stream;
           await els.video.play();
 
-          setupAudioAnalyser(stream);
+          const aTracks = stream.getAudioTracks();
+          if (aTracks.length > 0) {
+            aTracks.forEach(t => { t.enabled = !state.micMuted; });
+            addLog(`🎙️ Đã bắt Micro: ${aTracks[0].label || 'Mic mặc định'}`, 'success');
+          } else {
+            addLog('⚠️ Không tìm thấy luồng Micro — hãy kiểm tra quyền Micro trên trình duyệt.', 'warn');
+          }
+
+          await setupAudioAnalyser(stream);
           els.emptyOverlay.classList.add('hidden');
           els.stageTopBar.classList.remove('hidden');
           els.stageSourceChip.textContent = state.facingMode === 'user' ? 'CAM TRƯỚC' : 'CAM SAU';
@@ -1340,16 +1754,38 @@
         }
       }
 
-      function setupAudioAnalyser(stream) {
+      async function setupAudioAnalyser(stream) {
         try {
+          if (state.audioCtx) {
+            try { state.audioCtx.close(); } catch (e) {}
+            state.audioCtx = null;
+          }
+          state.audioGain = null;
+          state.audioDest = null;
+          state.analyser = null;
+
+          if (!stream || stream.getAudioTracks().length === 0) return;
           const AudioContextCls = window.AudioContext || window.webkitAudioContext;
           if (!AudioContextCls) return;
           const actx = new AudioContextCls();
+          if (actx.state === 'suspended') {
+            await actx.resume().catch(() => {});
+          }
           const source = actx.createMediaStreamSource(stream);
+          const gainNode = actx.createGain();
+          gainNode.gain.value = state.micMuted ? 0 : 1.15;
+
           const analyser = actx.createAnalyser();
           analyser.fftSize = 256;
-          source.connect(analyser);
+
+          const dest = actx.createMediaStreamDestination();
+          source.connect(gainNode);
+          gainNode.connect(analyser);
+          gainNode.connect(dest);
+
           state.audioCtx = actx;
+          state.audioGain = gainNode;
+          state.audioDest = dest;
           state.analyser = analyser;
         } catch (e) {}
       }
@@ -1421,26 +1857,90 @@
         ctx.textAlign = 'left';
       }
 
-      function drawCameraFeed(w, h) {
-        const vw = els.video.videoWidth || w;
-        const vh = els.video.videoHeight || h;
-        const videoRatio = vw / vh;
-        const canvasRatio = w / h;
-        let sx = 0, sy = 0, sw = vw, sh = vh;
-        if (videoRatio > canvasRatio) {
-          sw = vh * canvasRatio;
-          sx = (vw - sw) / 2;
-        } else {
-          sh = vw / canvasRatio;
-          sy = (vh - sh) / 2;
-        }
+      function drawFitContainOrCover(videoEl, dx, dy, dw, dh, cover, mirrorFlag) {
+        const vw = videoEl.videoWidth || dw;
+        const vh = videoEl.videoHeight || dh;
+        if (!vw || !vh) return;
+        const vRatio = vw / vh;
+        const dRatio = dw / dh;
         ctx.save();
-        if (state.mirror) {
-          ctx.translate(w, 0);
-          ctx.scale(-1, 1);
+        if (cover) {
+          let sx = 0, sy = 0, sw = vw, sh = vh;
+          if (vRatio > dRatio) { sw = vh * dRatio; sx = (vw - sw) / 2; }
+          else { sh = vw / dRatio; sy = (vh - sh) / 2; }
+          if (mirrorFlag) {
+            ctx.translate(dx + dw, dy);
+            ctx.scale(-1, 1);
+            ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, dw, dh);
+          } else {
+            ctx.drawImage(videoEl, sx, sy, sw, sh, dx, dy, dw, dh);
+          }
+        } else {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(dx, dy, dw, dh);
+          let rw = dw, rh = dh;
+          if (vRatio > dRatio) { rh = dw / vRatio; }
+          else { rw = dh * vRatio; }
+          const rx = dx + (dw - rw) / 2;
+          const ry = dy + (dh - rh) / 2;
+          ctx.drawImage(videoEl, 0, 0, vw, vh, rx, ry, rw, rh);
         }
-        ctx.drawImage(els.video, sx, sy, sw, sh, 0, 0, w, h);
         ctx.restore();
+      }
+
+      function drawCameraFeed(w, h) {
+        if (state.mode === 'screen') {
+          const scrEl = document.getElementById('screenVideo');
+          const pipLayoutEl = document.getElementById('screenPipLayout');
+          const pipCamEl = document.getElementById('screenPipCamMode');
+          const layout = pipLayoutEl ? pipLayoutEl.value : 'br';
+          const camMode = pipCamEl ? pipCamEl.value : 'off';
+          const hasCam = camMode !== 'off' && els.video && els.video.readyState >= 2;
+
+          // Nếu chọn Full Camera -> phóng to Camera ra toàn màn hình (không ngắt chia sẻ màn hình)
+          if (layout === 'full' && hasCam) {
+            drawFitContainOrCover(els.video, 0, 0, w, h, true, state.mirror || camMode === 'front');
+            return;
+          }
+
+          // Vẽ toàn màn hình đang chia sẻ (contain để không bị mất mép chữ)
+          if (scrEl && scrEl.readyState >= 2) {
+            drawFitContainOrCover(scrEl, 0, 0, w, h, false, false);
+          } else {
+            ctx.fillStyle = '#09090b';
+            ctx.fillRect(0, 0, w, h);
+          }
+
+          // Tích Camera trước/sau ở góc (PiP)
+          if (hasCam) {
+            const scale = Math.min(w, h) / 720;
+            const pipW = Math.round(w * 0.24);
+            const pipH = Math.round(pipW * 9 / 16);
+            const pad = Math.round(18 * scale);
+            let px = w - pipW - pad;
+            let py = h - pipH - (els.tickerEnabled && els.tickerEnabled.checked ? Math.round(64 * scale) : pad);
+            if (layout === 'bl') { px = pad; }
+            else if (layout === 'tr') { px = w - pipW - pad; py = pad; }
+            else if (layout === 'tl') { px = pad; py = pad; }
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            ctx.shadowBlur = 16 * scale;
+            roundRect(ctx, px, py, pipW, pipH, 10 * scale);
+            ctx.clip();
+            drawFitContainOrCover(els.video, px, py, pipW, pipH, true, state.mirror || camMode === 'front');
+            ctx.restore();
+
+            ctx.save();
+            roundRect(ctx, px, py, pipW, pipH, 10 * scale);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+            ctx.lineWidth = Math.max(1.5, 2.2 * scale);
+            ctx.stroke();
+            ctx.restore();
+          }
+          return;
+        }
+        drawFitContainOrCover(els.video, 0, 0, w, h, true, state.mirror);
       }
 
       function drawPickleballScoreboard(w, h, scale) {
@@ -1540,6 +2040,266 @@
         const themeKey = (els.scoreTheme && els.scoreTheme.value) || 'navy-gold';
         const T = THEMES[themeKey] || THEMES['navy-gold'];
 
+        const sport = state.match.sport || 'pickleball';
+
+        // === KIỂU BẢNG NGANG TRUYỀN HÌNH: BÓNG ĐÁ & BÓNG RỔ / ĐA NĂNG ===
+        if (sport === 'football' || sport === 'basketball') {
+          const pad = 16 * scale;
+          const pos = els.scorePos.value;
+          const secs = Math.max(0, Number(state.match.clockSeconds) || 0);
+          const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+          const ss = String(secs % 60).padStart(2, '0');
+          const clockText = `${mm}:${ss}`;
+          const rawPeriod = (state.match.period || (sport === 'football' ? 'H1' : 'Q1')).toUpperCase();
+          const extraMin = sport === 'football' ? (Number(state.match.extraTime) || 0) : 0;
+
+          const t1 = (state.match.team1 || 'ĐỘI 1').trim().toUpperCase();
+          const t2 = (state.match.team2 || 'ĐỘI 2').trim().toUpperCase();
+
+          if (sport === 'football') {
+            // BÓNG ĐÁ: Bỏ tiêu đề giải & nội dung; ghi rõ chữ HIỆP căn giữa ở phía trên
+            const FB_PERIOD_LABELS = {
+              H1: 'HIỆP 1',
+              HT: 'GIỮA HIỆP',
+              H2: 'HIỆP 2',
+              HP1: 'HIỆP PHỤ 1',
+              HP2: 'HIỆP PHỤ 2',
+              PEN: 'LUÂN LƯU',
+              FT: 'HẾT GIỜ'
+            };
+            const periodLabel = FB_PERIOD_LABELS[rawPeriod] || rawPeriod;
+
+            const pillH = 22 * scale;
+            const mainH = 44 * scale;
+            const totalH = pillH + mainH;
+
+            ctx.font = `800 ${Math.round(14.5 * scale)}px "Inter", system-ui, sans-serif`;
+            const w1 = Math.min(185 * scale, Math.max(84 * scale, ctx.measureText(t1).width + 26 * scale));
+            const w2 = Math.min(185 * scale, Math.max(84 * scale, ctx.measureText(t2).width + 26 * scale));
+            const scoreBoxW = 78 * scale;
+            const clockW = (extraMin > 0 ? 100 : 72) * scale;
+            const cardW = Math.min(w - pad * 2, w1 + scoreBoxW + w2 + clockW);
+
+            let bx = pad;
+            let by = pad;
+            if (pos === 'tr') bx = w - cardW - pad;
+            if (pos === 'bl') by = h - totalH - (els.tickerEnabled && els.tickerEnabled.checked ? 66 * scale : 18 * scale);
+
+            // 1. Khung chữ HIỆP căn giữa phía trên
+            ctx.font = `900 ${Math.round(11.5 * scale)}px "Inter", system-ui, sans-serif`;
+            const pillW = Math.min(cardW * 0.65, Math.max(96 * scale, ctx.measureText(periodLabel).width + 28 * scale));
+            const pillX = bx + (cardW - pillW) / 2;
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.4)';
+            ctx.shadowBlur = 10 * scale;
+            ctx.shadowOffsetY = 2 * scale;
+            ctx.beginPath();
+            const pr = 6 * scale;
+            ctx.moveTo(pillX + pr, by);
+            ctx.lineTo(pillX + pillW - pr, by);
+            ctx.quadraticCurveTo(pillX + pillW, by, pillX + pillW, by + pr);
+            ctx.lineTo(pillX + pillW, by + pillH);
+            ctx.lineTo(pillX, by + pillH);
+            ctx.lineTo(pillX, by + pr);
+            ctx.quadraticCurveTo(pillX, by, pillX + pr, by);
+            ctx.closePath();
+            ctx.fillStyle = T.headerBg;
+            ctx.fill();
+            ctx.strokeStyle = T.border;
+            ctx.lineWidth = Math.max(1, 1.2 * scale);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = T.headerTitle;
+            ctx.font = `900 ${Math.round(11.5 * scale)}px "Inter", system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(periodLabel, pillX + pillW / 2, by + pillH / 2 + 0.5 * scale, pillW - 10 * scale);
+
+            // 2. Thanh tỉ số chính ngay phía dưới
+            const rowY = by + pillH;
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.45)';
+            ctx.shadowBlur = 14 * scale;
+            ctx.shadowOffsetY = 4 * scale;
+            roundRect(ctx, bx, rowY, cardW, mainH, 6 * scale);
+            ctx.fillStyle = T.headerBg;
+            ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            roundRect(ctx, bx, rowY, cardW, mainH, 6 * scale);
+            ctx.clip();
+
+            const remW = cardW - scoreBoxW - clockW;
+            const t1W = Math.round(remW * (w1 / (w1 + w2)));
+            const t2W = remW - t1W;
+            let cx = bx;
+
+            // Đội 1
+            ctx.fillStyle = T.row1Bg;
+            ctx.fillRect(cx, rowY, t1W, mainH);
+            ctx.fillStyle = T.accent1;
+            ctx.fillRect(cx, rowY, 4 * scale, mainH);
+            ctx.fillStyle = T.nameText;
+            ctx.font = `800 ${Math.round(14.5 * scale)}px "Inter", system-ui, sans-serif`;
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(t1, cx + t1W - 10 * scale, rowY + mainH / 2 + 0.5 * scale, t1W - 18 * scale);
+            cx += t1W;
+
+            // Tỉ số giữa (0 - 0)
+            ctx.fillStyle = T.scoreServeBg;
+            ctx.fillRect(cx, rowY, scoreBoxW, mainH);
+            ctx.fillStyle = T.scoreServeText;
+            ctx.font = `900 ${Math.round(21 * scale)}px "Inter", system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText(`${state.match.score1} - ${state.match.score2}`, cx + scoreBoxW / 2, rowY + mainH / 2 + 1 * scale, scoreBoxW - 6 * scale);
+            cx += scoreBoxW;
+
+            // Đội 2
+            ctx.fillStyle = T.row2Bg;
+            ctx.fillRect(cx, rowY, t2W, mainH);
+            ctx.fillStyle = T.accent2;
+            ctx.fillRect(cx + t2W - 4 * scale, rowY, 4 * scale, mainH);
+            ctx.fillStyle = T.nameText;
+            ctx.font = `800 ${Math.round(14.5 * scale)}px "Inter", system-ui, sans-serif`;
+            ctx.textAlign = 'left';
+            ctx.fillText(t2, cx + 10 * scale, rowY + mainH / 2 + 0.5 * scale, t2W - 18 * scale);
+            cx += t2W;
+
+            // Đồng hồ + Bù giờ
+            ctx.fillStyle = T.setBg1;
+            ctx.fillRect(cx, rowY, clockW, mainH);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `900 ${Math.round(15 * scale)}px "Inter", system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            if (extraMin > 0) {
+              ctx.fillText(clockText, cx + (clockW - 28 * scale) / 2, rowY + mainH / 2 + 0.5 * scale);
+              ctx.fillStyle = '#fde047';
+              ctx.font = `800 ${Math.round(12 * scale)}px "Inter", system-ui, sans-serif`;
+              ctx.fillText(`+${extraMin}'`, cx + clockW - 16 * scale, rowY + mainH / 2 + 0.5 * scale);
+            } else {
+              ctx.fillText(clockText, cx + clockW / 2, rowY + mainH / 2 + 0.5 * scale);
+            }
+
+            ctx.fillStyle = T.divider;
+            ctx.fillRect(bx + cardW - clockW, rowY, 1, mainH);
+            ctx.restore();
+
+            ctx.strokeStyle = T.border;
+            ctx.lineWidth = Math.max(1, 1.3 * scale);
+            roundRect(ctx, bx, rowY, cardW, mainH, 6 * scale);
+            ctx.stroke();
+            return;
+          }
+
+          // BÓNG RỔ / ĐA NĂNG
+          const topBarH = 22 * scale;
+          const mainH = 44 * scale;
+          const totalH = topBarH + mainH;
+          const tourTitle = (state.match.tournament || 'GIẢI THỂ THAO').trim().toUpperCase();
+          const catTitle = (state.match.category || '').trim().toUpperCase();
+
+          ctx.font = `800 ${Math.round(14.5 * scale)}px "Inter", system-ui, sans-serif`;
+          const w1 = Math.min(185 * scale, Math.max(82 * scale, ctx.measureText(t1).width + 26 * scale));
+          const w2 = Math.min(185 * scale, Math.max(82 * scale, ctx.measureText(t2).width + 26 * scale));
+          const periodW = 46 * scale;
+          const clockW = 68 * scale;
+          const scoreBoxW = 76 * scale;
+          const cardW = Math.min(w - pad * 2, periodW + w1 + scoreBoxW + w2 + clockW);
+
+          let bx = pad;
+          let by = pad;
+          if (pos === 'tr') bx = w - cardW - pad;
+          if (pos === 'bl') by = h - totalH - (els.tickerEnabled && els.tickerEnabled.checked ? 66 * scale : 18 * scale);
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(0,0,0,0.45)';
+          ctx.shadowBlur = 14 * scale;
+          ctx.shadowOffsetY = 4 * scale;
+          roundRect(ctx, bx, by, cardW, totalH, 6 * scale);
+          ctx.fillStyle = T.headerBg;
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          roundRect(ctx, bx, by, cardW, totalH, 6 * scale);
+          ctx.clip();
+
+          ctx.fillStyle = T.footerBg;
+          ctx.fillRect(bx, by, cardW, topBarH);
+          ctx.fillStyle = T.headerTitle;
+          ctx.font = `800 ${Math.round(10.5 * scale)}px "Inter", system-ui, sans-serif`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          const topLabel = catTitle ? `${tourTitle}  •  ${catTitle}` : tourTitle;
+          ctx.fillText(topLabel, bx + 10 * scale, by + topBarH / 2, cardW - 20 * scale);
+
+          const rowY = by + topBarH;
+          let cx = bx;
+
+          ctx.fillStyle = T.headerBg;
+          ctx.fillRect(cx, rowY, periodW, mainH);
+          ctx.fillStyle = T.headerTitle;
+          ctx.font = `900 ${Math.round(13 * scale)}px "Inter", system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(rawPeriod, cx + periodW / 2, rowY + mainH / 2 + 0.5 * scale, periodW - 6 * scale);
+          cx += periodW;
+
+          const remW = cardW - periodW - scoreBoxW - clockW;
+          const t1W = Math.round(remW * (w1 / (w1 + w2)));
+          const t2W = remW - t1W;
+
+          ctx.fillStyle = T.row1Bg;
+          ctx.fillRect(cx, rowY, t1W, mainH);
+          ctx.fillStyle = T.accent1;
+          ctx.fillRect(cx, rowY, 4 * scale, mainH);
+          ctx.fillStyle = T.nameText;
+          ctx.font = `800 ${Math.round(14.5 * scale)}px "Inter", system-ui, sans-serif`;
+          ctx.textAlign = 'right';
+          ctx.fillText(t1, cx + t1W - 10 * scale, rowY + mainH / 2 + 0.5 * scale, t1W - 18 * scale);
+          cx += t1W;
+
+          ctx.fillStyle = T.scoreServeBg;
+          ctx.fillRect(cx, rowY, scoreBoxW, mainH);
+          ctx.fillStyle = T.scoreServeText;
+          ctx.font = `900 ${Math.round(21 * scale)}px "Inter", system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(`${state.match.score1} - ${state.match.score2}`, cx + scoreBoxW / 2, rowY + mainH / 2 + 1 * scale, scoreBoxW - 6 * scale);
+          cx += scoreBoxW;
+
+          ctx.fillStyle = T.row2Bg;
+          ctx.fillRect(cx, rowY, t2W, mainH);
+          ctx.fillStyle = T.accent2;
+          ctx.fillRect(cx + t2W - 4 * scale, rowY, 4 * scale, mainH);
+          ctx.fillStyle = T.nameText;
+          ctx.font = `800 ${Math.round(14.5 * scale)}px "Inter", system-ui, sans-serif`;
+          ctx.textAlign = 'left';
+          ctx.fillText(t2, cx + 10 * scale, rowY + mainH / 2 + 0.5 * scale, t2W - 18 * scale);
+          cx += t2W;
+
+          ctx.fillStyle = T.setBg1;
+          ctx.fillRect(cx, rowY, clockW, mainH);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `900 ${Math.round(15 * scale)}px "Inter", system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(clockText, cx + clockW / 2, rowY + mainH / 2 + 0.5 * scale);
+
+          ctx.fillStyle = T.divider;
+          ctx.fillRect(bx, rowY - 1, cardW, 1);
+          ctx.fillRect(bx + periodW, rowY, 1, mainH);
+          ctx.fillRect(bx + cardW - clockW, rowY, 1, mainH);
+          ctx.restore();
+
+          ctx.strokeStyle = T.border;
+          ctx.lineWidth = Math.max(1, 1.3 * scale);
+          roundRect(ctx, bx, by, cardW, totalH, 6 * scale);
+          ctx.stroke();
+          return;
+        }
+
         const m = 20 * scale;
         const topH = 24 * scale;
         const footH = 23 * scale;
@@ -1638,7 +2398,7 @@
           by = m;
         } else if (pos === 'bl') {
           bx = m;
-          by = h - totalH - (els.tickerEnabled.checked ? 54 * scale : m);
+          by = h - totalH - (els.tickerEnabled.checked ? 66 * scale : m);
         }
 
         const absSetX = bx + leftZoneW;
@@ -1706,13 +2466,52 @@
           if (r.serving) {
             const dotCenterY = ry + rh / 2;
             const dotZoneStart = bx + leftZoneW - dotZoneW;
-            ctx.fillStyle = T.dotColor;
-            if (Number(state.match.serverHand) === 2) {
+
+            function drawGreenPickleball(cx, cy, rad) {
+              ctx.save();
+              // Thân bóng Pickleball màu xanh lá nổi bật (gradient 3D nhẹ)
+              const grad = ctx.createRadialGradient(cx - rad * 0.3, cy - rad * 0.3, rad * 0.1, cx, cy, rad);
+              grad.addColorStop(0, '#ecfccb');
+              grad.addColorStop(0.38, '#a3e635');
+              grad.addColorStop(0.82, '#65a30d');
+              grad.addColorStop(1, '#3f6212');
               ctx.beginPath();
-              ctx.arc(dotZoneStart + dotZoneW * 0.30, dotCenterY, 4.2 * scale, 0, Math.PI * 2);
-              ctx.arc(dotZoneStart + dotZoneW * 0.70, dotCenterY, 4.2 * scale, 0, Math.PI * 2);
+              ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+              ctx.fillStyle = grad;
               ctx.fill();
+              ctx.strokeStyle = '#14532d';
+              ctx.lineWidth = Math.max(0.8, 0.9 * scale);
+              ctx.stroke();
+
+              // Các lỗ đặc trưng của quả bóng Pickleball
+              const holeR = Math.max(0.9, rad * 0.17);
+              const holeDist = rad * 0.48;
+              ctx.fillStyle = '#14532d';
+              const holes = [
+                [0, 0],
+                [-holeDist, -holeDist * 0.65],
+                [holeDist, -holeDist * 0.65],
+                [-holeDist, holeDist * 0.65],
+                [holeDist, holeDist * 0.65]
+              ];
+              holes.forEach(([dx, dy]) => {
+                ctx.beginPath();
+                ctx.arc(cx + dx, cy + dy, holeR, 0, Math.PI * 2);
+                ctx.fill();
+              });
+              ctx.restore();
+            }
+
+            if (sport === 'pickleball') {
+              const ballR = 6.2 * scale;
+              if (Number(state.match.serverHand) === 2) {
+                drawGreenPickleball(dotZoneStart + dotZoneW * 0.24, dotCenterY, ballR);
+                drawGreenPickleball(dotZoneStart + dotZoneW * 0.74, dotCenterY, ballR);
+              } else {
+                drawGreenPickleball(dotZoneStart + dotZoneW * 0.54, dotCenterY, ballR + 0.4 * scale);
+              }
             } else {
+              ctx.fillStyle = T.dotColor;
               ctx.beginPath();
               ctx.arc(dotZoneStart + dotZoneW * 0.55, dotCenterY, 4.5 * scale, 0, Math.PI * 2);
               ctx.fill();
@@ -1788,7 +2587,7 @@
             return acc + size * ratio + gap;
           }, -gap);
           curX = w - totalW - m;
-          curY = h - size - (els.tickerEnabled.checked ? 54 * scale : m);
+          curY = h - size - (els.tickerEnabled.checked ? 66 * scale : m);
         }
 
         state.logos.forEach(item => {
@@ -1804,16 +2603,16 @@
         const rawText = els.tickerText.value.trim();
         if (!rawText) return;
 
-        const barH = 42 * scale;
+        const barH = 56 * scale;
         const by = h - barH;
         const theme = els.tickerTheme.value;
-        ctx.fillStyle = theme === 'emerald' ? 'rgba(6, 78, 59, 0.92)' : theme === 'red' ? 'rgba(127, 29, 29, 0.92)' : 'rgba(9, 9, 11, 0.9)';
+        ctx.fillStyle = theme === 'emerald' ? 'rgba(6, 78, 59, 0.94)' : theme === 'red' ? 'rgba(127, 29, 29, 0.94)' : 'rgba(9, 9, 11, 0.92)';
         ctx.fillRect(0, by, w, barH);
         ctx.fillStyle = theme === 'red' ? '#ef4444' : '#10b981';
-        ctx.fillRect(0, by, w, 3 * scale);
+        ctx.fillRect(0, by, w, 4 * scale);
 
         const mode = els.tickerMode.value;
-        ctx.font = `600 ${Math.round(17 * scale)}px Inter, sans-serif`;
+        ctx.font = `800 ${Math.round(24 * scale)}px Inter, sans-serif`;
         ctx.fillStyle = '#f4f4f5';
         ctx.textBaseline = 'middle';
 
@@ -1881,7 +2680,7 @@
           const title = els.bannerTitle.value.trim();
           const sub = els.bannerSubtitle.value.trim();
           if (title || sub) {
-            const tickerOffset = els.tickerEnabled.checked ? 52 * scale : 20 * scale;
+            const tickerOffset = els.tickerEnabled.checked ? 64 * scale : 20 * scale;
             const boxH = (sub ? 66 : 44) * scale;
             const bx = w - Math.min(w * 0.55, 420 * scale) - 22 * scale;
             const by = h - tickerOffset - boxH - 8 * scale;
@@ -1907,6 +2706,9 @@
 
         // 5. Ticker
         drawTicker(w, h, scale, dt);
+
+        // 6. Bảng Giới thiệu Đội hình ra sân (nếu đang bật)
+        drawLineupOverlay(w, h, scale);
       }
 
       let lastVuTick = 0;
@@ -1938,28 +2740,545 @@
         }
       }
 
-      function startRenderLoop() {
-        if (state.rafId) cancelAnimationFrame(state.rafId);
-        lastFrameTs = performance.now();
-        function loop(now) {
-          const dt = Math.min(0.1, (now - lastFrameTs) / 1000);
-          lastFrameTs = now;
-          const w = els.canvas.width;
-          const h = els.canvas.height;
+      // === BẢNG GIỚI THIỆU ĐỘI HÌNH RA SÂN LÚC BAN ĐẦU ===
+      const lineupState = {
+        visible: false
+      };
+
+      function updateLineupButtonsUI() {
+        const btnMain = document.getElementById('btnToggleLineup');
+        const btnHud = document.getElementById('btnHudLineup');
+        if (btnMain) {
+          btnMain.textContent = lineupState.visible ? '✕ Tắt Đội hình' : '📋 Hiện Đội hình lên sóng';
+          btnMain.className = lineupState.visible
+            ? 'px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-[11px] font-extrabold text-white shadow transition'
+            : 'px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-[11px] font-extrabold text-white shadow transition';
+        }
+        if (btnHud) {
+          btnHud.textContent = lineupState.visible ? '✕ Tắt Đội hình' : '📋 Đội hình';
+          btnHud.className = lineupState.visible
+            ? 'px-2 py-0.5 rounded-full bg-rose-600 hover:bg-rose-500 backdrop-blur-md border border-rose-300/40 text-[10px] font-extrabold text-white active:scale-95 transition'
+            : 'px-2 py-0.5 rounded-full bg-indigo-600/90 hover:bg-indigo-500 backdrop-blur-md border border-indigo-300/30 text-[10px] font-bold text-white active:scale-95 transition';
+        }
+      }
+
+      function toggleLineupOverlay() {
+        lineupState.visible = !lineupState.visible;
+        updateLineupButtonsUI();
+        showToast(lineupState.visible ? '📋 Đang hiển thị Đội hình ra sân lên sóng' : 'Đã tắt bảng Đội hình');
+      }
+
+      ['btnToggleLineup', 'btnHudLineup'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.addEventListener('click', toggleLineupOverlay);
+      });
+
+      function drawLineupOverlay(w, h, scale) {
+        if (!lineupState.visible) return;
+        const themeKey = (els.scoreTheme && els.scoreTheme.value) || 'navy-gold';
+        const PAL = {
+          'navy-gold': { bg: '#0b1e3d', hdr: '#0f2952', title: '#fde047', c1: '#38bdf8', c2: '#facc15', border: 'rgba(186,230,253,0.6)' },
+          'emerald-orange': { bg: '#032e23', hdr: '#064e3b', title: '#a7f3d0', c1: '#34d399', c2: '#fb923c', border: 'rgba(167,243,208,0.55)' },
+          'crimson-navy': { bg: '#0f172a', hdr: '#881337', title: '#fef08a', c1: '#fb7185', c2: '#38bdf8', border: 'rgba(254,205,211,0.55)' },
+          'violet-cyan': { bg: '#1e1038', hdr: '#3b0764', title: '#67e8f9', c1: '#22d3ee', c2: '#f472b6', border: 'rgba(165,243,252,0.55)' }
+        }[themeKey] || { bg: '#0b1e3d', hdr: '#0f2952', title: '#fde047', c1: '#38bdf8', c2: '#facc15', border: 'rgba(186,230,253,0.6)' };
+
+        const titleInput = document.getElementById('lineupTitle');
+        const t1Input = document.getElementById('lineupTeam1');
+        const t2Input = document.getElementById('lineupTeam2');
+        const heading = ((titleInput && titleInput.value) || 'ĐỘI HÌNH RA SÂN').trim().toUpperCase();
+        const list1 = ((t1Input && t1Input.value) || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const list2 = ((t2Input && t2Input.value) || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const team1Label = (state.match.team1 || 'ĐỘI 1').trim().toUpperCase();
+        const team2Label = (state.match.team2 || 'ĐỘI 2').trim().toUpperCase();
+
+        // Nền tối mờ toàn khung hình
+        ctx.save();
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+        ctx.fillRect(0, 0, w, h);
+
+        const cardW = Math.min(w * 0.88, 760 * scale);
+        const maxRows = Math.max(list1.length, list2.length, 2);
+        const useTwoSubCols = maxRows > 7;
+        const rowsNeeded = useTwoSubCols ? Math.ceil(maxRows / 2) : maxRows;
+        const headerH = 44 * scale;
+        const vsBarH = 38 * scale;
+        const rowH = Math.max(24 * scale, Math.min(36 * scale, ((h * 0.62) - headerH - vsBarH) / Math.max(1, rowsNeeded)));
+        const cardH = Math.min(h * 0.82, headerH + vsBarH + rowsNeeded * rowH + 26 * scale);
+        const bx = (w - cardW) / 2;
+        const by = (h - cardH) / 2;
+
+        // Khung bảng chính
+        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+        ctx.shadowBlur = 24 * scale;
+        roundRect(ctx, bx, by, cardW, cardH, 12 * scale);
+        ctx.fillStyle = PAL.bg;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.save();
+        roundRect(ctx, bx, by, cardW, cardH, 12 * scale);
+        ctx.clip();
+
+        // 1. Banner Tiêu đề
+        ctx.fillStyle = PAL.hdr;
+        ctx.fillRect(bx, by, cardW, headerH);
+        ctx.fillStyle = PAL.title;
+        ctx.font = `900 ${Math.round(18 * scale)}px "Inter", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(heading, bx + cardW / 2, by + headerH / 2 + 1 * scale, cardW - 24 * scale);
+
+        // 2. Dải tên 2 đội (ĐỘI 1 VS ĐỘI 2)
+        const vsY = by + headerH;
+        const halfW = cardW / 2;
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillRect(bx, vsY, cardW, vsBarH);
+        ctx.fillStyle = PAL.c1;
+        ctx.fillRect(bx, vsY, 5 * scale, vsBarH);
+        ctx.fillStyle = PAL.c2;
+        ctx.fillRect(bx + cardW - 5 * scale, vsY, 5 * scale, vsBarH);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.round(15 * scale)}px "Inter", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(team1Label, bx + halfW / 2, vsY + vsBarH / 2 + 0.5 * scale, halfW - 34 * scale);
+        ctx.fillText(team2Label, bx + halfW + halfW / 2, vsY + vsBarH / 2 + 0.5 * scale, halfW - 34 * scale);
+
+        // Nhãn VS ở giữa
+        const vsPillW = 36 * scale;
+        roundRect(ctx, bx + halfW - vsPillW / 2, vsY + 6 * scale, vsPillW, vsBarH - 12 * scale, 6 * scale);
+        ctx.fillStyle = PAL.title;
+        ctx.fill();
+        ctx.fillStyle = '#09090b';
+        ctx.font = `900 ${Math.round(12 * scale)}px "Inter", system-ui, sans-serif`;
+        ctx.fillText('VS', bx + halfW, vsY + vsBarH / 2 + 0.5 * scale);
+
+        // 3. Danh sách cầu thủ / VĐV 2 cột
+        const listY = vsY + vsBarH + 10 * scale;
+        const fontSize = Math.round(Math.max(11.5 * scale, Math.min(15 * scale, rowH * 0.52)));
+        ctx.font = `700 ${fontSize}px "Inter", system-ui, sans-serif`;
+        ctx.textAlign = 'left';
+
+        function drawTeamList(items, colX, colW, accent) {
+          if (!items.length) {
+            ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            ctx.fillText('(Chưa nhập danh sách)', colX + 16 * scale, listY + rowH / 2);
+            return;
+          }
+          const subCols = useTwoSubCols ? 2 : 1;
+          const perCol = Math.ceil(items.length / subCols);
+          const subW = colW / subCols;
+          items.forEach((name, idx) => {
+            const sc = Math.floor(idx / perCol);
+            const r = idx % perCol;
+            const ix = colX + sc * subW + 14 * scale;
+            const iy = listY + r * rowH + rowH / 2;
+            ctx.beginPath();
+            ctx.arc(ix, iy, 3 * scale, 0, Math.PI * 2);
+            ctx.fillStyle = accent;
+            ctx.fill();
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(name, ix + 10 * scale, iy + 0.5 * scale, subW - 28 * scale);
+          });
+        }
+
+        drawTeamList(list1, bx, halfW, PAL.c1);
+        drawTeamList(list2, bx + halfW, halfW, PAL.c2);
+
+        // Đường kẻ phân chia giữa 2 đội
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(bx + halfW - 0.5, vsY + vsBarH, 1, cardH - headerH - vsBarH);
+        ctx.fillRect(bx, vsY, cardW, 1);
+        ctx.fillRect(bx, vsY + vsBarH, cardW, 1);
+        ctx.restore();
+
+        // Viền ngoài
+        ctx.strokeStyle = PAL.border;
+        ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+        roundRect(ctx, bx, by, cardW, cardH, 12 * scale);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // === BỘ ĐỆM QUAY CHẬM TÙY CHỌN THỜI GIAN (TỐI ĐA 15 GIÂY) + XEM TRƯỚC TRƯỚC KHI PHÁT ===
+      const REPLAY_MAX_FRAMES = 150;      // 15 giây @ 10fps (100ms/frame)
+      const REPLAY_CAPTURE_MS = 100;
+      const replayState = {
+        active: false,                    // Đang phát lên sóng Live hay không
+        durationSec: 5,
+        speed: 0.4,
+        ring: [],
+        writeIdx: 0,
+        count: 0,
+        lastCaptureTs: 0,
+        clip: [],                         // Clip đang phát lên sóng Live
+        startTs: 0,
+        bufW: 0,
+        bufH: 0,
+        // Trạng thái xem trước (Modal)
+        previewOpen: false,
+        previewPaused: false,
+        previewFullSnapshot: [],          // Toàn bộ tối đa 15s đã chụp tại thời điểm bấm
+        previewClip: [],                  // Phần cắt theo durationSec đang xem trước
+        previewPos: 0,                    // Chỉ số khung hình thực (float)
+        previewLastTs: 0,
+        previewRafId: null
+      };
+
+      function updateReplayButtonUI() {
+        const btn = document.getElementById('btnHudReplay');
+        const lbl = document.getElementById('hudReplayLabel');
+        if (!btn || !lbl) return;
+        if (replayState.active) {
+          lbl.textContent = '⏹ Dừng';
+          btn.className = 'px-2.5 py-2 rounded-lg bg-red-600 animate-pulse active:scale-95 text-xs font-extrabold text-white shadow flex items-center gap-1 transition';
+        } else {
+          lbl.textContent = '⏪ Quay chậm';
+          btn.className = 'px-2.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-xs font-extrabold text-white shadow flex items-center gap-1 transition';
+        }
+      }
+
+      function captureReplayFrame(now, w, h) {
+        if (replayState.active) return;
+        if (now - replayState.lastCaptureTs < REPLAY_CAPTURE_MS) return;
+        replayState.lastCaptureTs = now;
+
+        const targetW = w >= h ? 426 : 240;
+        const targetH = w >= h ? 240 : 426;
+        if (replayState.bufW !== targetW || replayState.bufH !== targetH) {
+          replayState.ring = [];
+          replayState.writeIdx = 0;
+          replayState.count = 0;
+          replayState.bufW = targetW;
+          replayState.bufH = targetH;
+        }
+
+        let slot = replayState.ring[replayState.writeIdx];
+        if (!slot) {
+          slot = document.createElement('canvas');
+          slot.width = targetW;
+          slot.height = targetH;
+          replayState.ring[replayState.writeIdx] = slot;
+        }
+        const sctx = slot.getContext('2d');
+        sctx.drawImage(els.canvas, 0, 0, targetW, targetH);
+
+        replayState.writeIdx = (replayState.writeIdx + 1) % REPLAY_MAX_FRAMES;
+        if (replayState.count < REPLAY_MAX_FRAMES) replayState.count++;
+      }
+
+      function drawSinglePreviewFrame(idx) {
+        const pCanvas = document.getElementById('replayPreviewCanvas');
+        const clip = replayState.previewClip;
+        if (!pCanvas || !clip || !clip.length) return;
+        const safeIdx = Math.max(0, Math.min(clip.length - 1, Math.floor(idx)));
+        const src = clip[safeIdx];
+        if (!src || src.width === 0 || src.height === 0) return;
+        if (pCanvas.width !== src.width || pCanvas.height !== src.height) {
+          pCanvas.width = src.width;
+          pCanvas.height = src.height;
+        }
+        const pctx = pCanvas.getContext('2d');
+        pctx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+        pctx.drawImage(src, 0, 0, pCanvas.width, pCanvas.height);
+      }
+
+      function slicePreviewClip() {
+        const durEl = document.getElementById('replayDurationSelect');
+        const spdEl = document.getElementById('replaySpeedSelect');
+        replayState.durationSec = Number(durEl && durEl.value) || 5;
+        replayState.speed = Number(spdEl && spdEl.value) || 0.4;
+
+        const wantFrames = Math.max(4, Math.round((replayState.durationSec * 1000) / REPLAY_CAPTURE_MS));
+        const full = replayState.previewFullSnapshot;
+        replayState.previewClip = full.slice(Math.max(0, full.length - wantFrames));
+        replayState.previewPos = 0;
+        replayState.previewLastTs = Date.now();
+
+        const badge = document.getElementById('replayPreviewBadge');
+        if (badge) badge.textContent = `XEM TRƯỚC · ${replayState.durationSec}s · ${replayState.speed}x`;
+        const scrub = document.getElementById('replayPreviewScrubber');
+        if (scrub) {
+          scrub.max = String(Math.max(1, replayState.previewClip.length - 1));
+          scrub.value = '0';
+        }
+        drawSinglePreviewFrame(0);
+      }
+
+      function closeReplayPreviewModal() {
+        replayState.previewOpen = false;
+        if (replayState.previewRafId) {
+          clearInterval(replayState.previewRafId);
+          replayState.previewRafId = null;
+        }
+        const modal = document.getElementById('replayPreviewModal');
+        if (modal) modal.classList.add('hidden');
+      }
+
+      function tickReplayPreview() {
+        if (!replayState.previewOpen) return;
+        const pCanvas = document.getElementById('replayPreviewCanvas');
+        const scrub = document.getElementById('replayPreviewScrubber');
+        const timeTxt = document.getElementById('replayPreviewTimeText');
+        const clip = replayState.previewClip;
+
+        if (!pCanvas || !clip || clip.length < 2) return;
+        const now = Date.now();
+        const dt = Math.max(0, Math.min(120, now - (replayState.previewLastTs || now)));
+        replayState.previewLastTs = now;
+
+        if (!replayState.previewPaused) {
+          const frameDur = REPLAY_CAPTURE_MS / (replayState.speed || 0.4);
+          replayState.previewPos += dt / frameDur;
+          if (replayState.previewPos >= clip.length - 1) {
+            replayState.previewPos = 0;
+          }
+        }
+        const idx0 = Math.max(0, Math.min(clip.length - 1, Math.floor(replayState.previewPos)));
+        const alpha = Math.max(0, Math.min(1, replayState.previewPos - idx0));
+        const src0 = clip[idx0];
+        if (src0 && src0.width > 0) {
+          if (pCanvas.width !== src0.width || pCanvas.height !== src0.height) {
+            pCanvas.width = src0.width;
+            pCanvas.height = src0.height;
+          }
+          const pctx = pCanvas.getContext('2d');
+          pctx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+          pctx.drawImage(src0, 0, 0, pCanvas.width, pCanvas.height);
+          if (idx0 + 1 < clip.length && clip[idx0 + 1] && alpha > 0.02) {
+            pctx.save();
+            pctx.globalAlpha = alpha;
+            pctx.drawImage(clip[idx0 + 1], 0, 0, pCanvas.width, pCanvas.height);
+            pctx.restore();
+          }
+        }
+        if (scrub) scrub.value = String(idx0);
+        if (timeTxt) timeTxt.textContent = `${((idx0 * REPLAY_CAPTURE_MS) / 1000).toFixed(1)}s`;
+      }
+
+      function openReplayPreviewModal() {
+        if (replayState.active) {
+          replayState.active = false;
+          replayState.clip = [];
+          replayState.startTs = 0;
+          updateReplayButtonUI();
+          showToast('▶ Đã chuyển về luồng trực tiếp');
+          return;
+        }
+        if (replayState.count < 3) {
+          showToast('Đang lưu đệm hình ảnh, thử lại sau 1–2 giây...');
+          return;
+        }
+
+        const snapshot = [];
+        const startIdx = replayState.count < REPLAY_MAX_FRAMES ? 0 : replayState.writeIdx;
+        for (let i = 0; i < replayState.count; i++) {
+          const idx = (startIdx + i) % REPLAY_MAX_FRAMES;
+          const src = replayState.ring[idx];
+          if (src && src.width > 0 && src.height > 0) {
+            const copy = document.createElement('canvas');
+            copy.width = src.width;
+            copy.height = src.height;
+            copy.getContext('2d').drawImage(src, 0, 0);
+            snapshot.push(copy);
+          }
+        }
+        if (snapshot.length < 2) {
+          showToast('Chưa đủ khung hình đệm để xem trước');
+          return;
+        }
+
+        replayState.previewFullSnapshot = snapshot;
+        replayState.previewPaused = false;
+        const btnPP = document.getElementById('btnReplayPreviewPlayPause');
+        if (btnPP) btnPP.textContent = '⏸';
+        const availSec = ((snapshot.length * REPLAY_CAPTURE_MS) / 1000).toFixed(1);
+        const info = document.getElementById('replayPreviewInfo');
+        if (info) info.textContent = `Đã lưu đệm ${availSec}s · Luồng Live chính vẫn đang phát`;
+
+        const modal = document.getElementById('replayPreviewModal');
+        if (modal) modal.classList.remove('hidden');
+        slicePreviewClip();
+        replayState.previewOpen = true;
+        replayState.previewLastTs = Date.now();
+        if (replayState.previewRafId) clearInterval(replayState.previewRafId);
+        replayState.previewRafId = setInterval(tickReplayPreview, 40);
+      }
+
+      function broadcastPreviewedReplay() {
+        if (!replayState.previewClip || replayState.previewClip.length < 2) {
+          closeReplayPreviewModal();
+          return;
+        }
+        replayState.clip = replayState.previewClip.slice();
+        replayState.startTs = Date.now();
+        replayState.active = true;
+        closeReplayPreviewModal();
+        updateReplayButtonUI();
+        const totalPlaySec = (((replayState.clip.length - 1) * REPLAY_CAPTURE_MS) / ((replayState.speed || 0.4) * 1000)).toFixed(1);
+        showToast(`⏪ Đang phát quay chậm ${replayState.durationSec}s (${replayState.speed}x · ~${totalPlaySec}s) rồi tự về trực tiếp`);
+      }
+
+      function drawReplayFeed(w, h, now) {
+        const clip = replayState.clip;
+        if (!clip || clip.length < 2) {
+          replayState.active = false;
+          replayState.clip = [];
+          replayState.startTs = 0;
+          updateReplayButtonUI();
           if (state.mode === 'camera' && els.video.readyState >= 2) drawCameraFeed(w, h);
           else drawDemoFeed(w, h, now);
-          drawOverlays(w, h, dt);
-          updateAudioMeter(now);
+          return;
+        }
+        if (!replayState.startTs) replayState.startTs = Date.now();
+        const elapsed = Math.max(0, Date.now() - replayState.startTs);
+        const frameDurationMs = REPLAY_CAPTURE_MS / (replayState.speed || 0.4);
+        const total = clip.length;
+        const totalDurMs = (total - 1) * frameDurationMs;
+        const exactPos = elapsed / frameDurationMs;
+        const idx0 = Math.max(0, Math.floor(exactPos));
+
+        // HẾT QUAY CHẬM -> TỰ ĐỘNG CHUYỂN MƯỢT VỀ LUỒNG TRỰC TIẾP (KHÔNG CẦN ẤN NÚT)
+        if (idx0 >= total - 1 || elapsed >= totalDurMs) {
+          replayState.active = false;
+          replayState.clip = [];
+          replayState.startTs = 0;
+          updateReplayButtonUI();
+          showToast('▶ Hết quay chậm — đã tự động chuyển về trực tiếp');
+          if (state.mode === 'camera' && els.video.readyState >= 2) drawCameraFeed(w, h);
+          else drawDemoFeed(w, h, now);
+          return;
+        }
+
+        const alpha = Math.max(0, Math.min(1, exactPos - idx0));
+        ctx.save();
+        ctx.drawImage(clip[idx0], 0, 0, w, h);
+        if (idx0 + 1 < total && clip[idx0 + 1] && alpha > 0.02) {
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(clip[idx0 + 1], 0, 0, w, h);
+        }
+        ctx.restore();
+
+        // Nhãn truyền hình "⏪ QUAY CHẬM" + đếm ngược còn lại + thanh tiến trình
+        const scale = Math.min(w, h) / 720;
+        const badgeW = 212 * scale;
+        const badgeH = 34 * scale;
+        const bx = w - badgeW - 18 * scale;
+        const by = 18 * scale;
+        const remainSec = Math.max(0, (totalDurMs - elapsed) / 1000).toFixed(1);
+
+        ctx.save();
+        roundRect(ctx, bx, by, badgeW, badgeH, 6 * scale);
+        ctx.fillStyle = 'rgba(185, 28, 28, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+        ctx.lineWidth = Math.max(1, 1.3 * scale);
+        ctx.stroke();
+
+        const pulse = 0.55 + 0.45 * Math.sin(now / 180);
+        ctx.beginPath();
+        ctx.arc(bx + 15 * scale, by + badgeH / 2, 4.5 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(254, 240, 138, ${pulse.toFixed(2)})`;
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.round(12 * scale)}px "Inter", system-ui, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`⏪ QUAY CHẬM · ${remainSec}s`, bx + 25 * scale, by + badgeH / 2 + 0.5 * scale, badgeW - 32 * scale);
+
+        const progress = Math.min(1, elapsed / Math.max(1, totalDurMs));
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(bx + 6 * scale, by + badgeH - 4 * scale, badgeW - 12 * scale, 2.5 * scale);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(bx + 6 * scale, by + badgeH - 4 * scale, (badgeW - 12 * scale) * progress, 2.5 * scale);
+        ctx.restore();
+      }
+
+      const btnHudReplayEl = document.getElementById('btnHudReplay');
+      if (btnHudReplayEl) btnHudReplayEl.addEventListener('click', openReplayPreviewModal);
+      ['btnCloseReplayModal', 'btnCancelReplayPreview'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.addEventListener('click', closeReplayPreviewModal);
+      });
+      const btnBroadcastReplayNow = document.getElementById('btnBroadcastReplayNow');
+      if (btnBroadcastReplayNow) btnBroadcastReplayNow.addEventListener('click', broadcastPreviewedReplay);
+
+      const replayDurationSelect = document.getElementById('replayDurationSelect');
+      if (replayDurationSelect) replayDurationSelect.addEventListener('change', slicePreviewClip);
+      const replaySpeedSelect = document.getElementById('replaySpeedSelect');
+      if (replaySpeedSelect) replaySpeedSelect.addEventListener('change', slicePreviewClip);
+
+      const btnReplayPreviewPlayPause = document.getElementById('btnReplayPreviewPlayPause');
+      if (btnReplayPreviewPlayPause) {
+        btnReplayPreviewPlayPause.addEventListener('click', () => {
+          replayState.previewPaused = !replayState.previewPaused;
+          replayState.previewLastTs = performance.now();
+          btnReplayPreviewPlayPause.textContent = replayState.previewPaused ? '▶' : '⏸';
+        });
+      }
+      const replayPreviewScrubber = document.getElementById('replayPreviewScrubber');
+      if (replayPreviewScrubber) {
+        replayPreviewScrubber.addEventListener('input', () => {
+          replayState.previewPos = Number(replayPreviewScrubber.value) || 0;
+        });
+      }
+
+      function renderSingleCompositeFrame(now) {
+        const dt = Math.min(0.1, Math.max(0.016, (now - lastFrameTs) / 1000));
+        lastFrameTs = now;
+        const w = els.canvas.width;
+        const h = els.canvas.height;
+        const scrEl = document.getElementById('screenVideo');
+        if (replayState.active) {
+          drawReplayFeed(w, h, now);
+        } else {
+          if ((state.mode === 'camera' && els.video.readyState >= 2) ||
+              (state.mode === 'screen' && ((scrEl && scrEl.readyState >= 2) || els.video.readyState >= 2))) {
+            drawCameraFeed(w, h);
+          } else {
+            drawDemoFeed(w, h, now);
+          }
+          captureReplayFrame(now, w, h);
+        }
+        drawOverlays(w, h, dt);
+        updateAudioMeter(now);
+      }
+
+      function startRenderLoop() {
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        if (state.bgIntervalId) { clearInterval(state.bgIntervalId); state.bgIntervalId = null; }
+        lastFrameTs = performance.now();
+        function loop(now) {
+          if (!document.hidden) {
+            renderSingleCompositeFrame(now);
+          }
           state.rafId = requestAnimationFrame(loop);
         }
         state.rafId = requestAnimationFrame(loop);
+
+        // Chạy ngầm liên tục khi người dùng chuyển sang tab Facebook / YouTube hoặc app khác
+        state.bgIntervalId = setInterval(() => {
+          if (document.hidden && (state.isLive || state.mode === 'screen' || state.mode === 'camera')) {
+            if (state.audioCtx && state.audioCtx.state === 'suspended') {
+              state.audioCtx.resume().catch(() => {});
+            }
+            renderSingleCompositeFrame(performance.now());
+          }
+        }, 50);
       }
 
       function buildComposedStream() {
         const fps = Number(els.fpsSelect.value) || 30;
         const canvasStream = els.canvas.captureStream(fps);
         const tracks = [...canvasStream.getVideoTracks()];
-        if (state.stream && state.stream.getAudioTracks().length > 0) {
+        if (state.audioCtx && state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume().catch(() => {});
+        }
+        if (state.audioDest && state.audioDest.stream && state.audioDest.stream.getAudioTracks().length > 0) {
+          state.audioDest.stream.getAudioTracks().forEach(t => tracks.push(t));
+        } else if (state.stream && state.stream.getAudioTracks().length > 0) {
           state.stream.getAudioTracks().forEach(t => tracks.push(t));
         } else {
           // Đảm bảo luôn có luồng âm thanh im lặng dự phòng để Facebook không từ chối luồng
@@ -1986,8 +3305,10 @@
           'video/webm;codecs=h264,opus',
           'video/webm;codecs=h264',
           'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-          'video/mp4',
           'video/webm;codecs=vp8,opus',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=h264',
+          'video/mp4',
           'video/webm'
         ];
         for (const m of list) {
@@ -1996,16 +3317,12 @@
         return '';
       }
 
-      function startLive() {
+      async function startLive() {
         if (state.orientation !== 'landscape') {
           state.orientation = 'landscape';
           syncCanvasSize();
         }
-        try {
-          if (screen && screen.orientation && typeof screen.orientation.lock === 'function') {
-            screen.orientation.lock('landscape').catch(() => {});
-          }
-        } catch (e) {}
+        // Không ép khóa xoay tự động ngay lúc bấm Live để tránh Android reset luồng camera/MediaRecorder
         if (state.mode === 'idle') {
           showToast('Vui lòng bật Camera hoặc Chế độ Thử trước!');
           return;
@@ -2025,8 +3342,13 @@
             showToast('URL Máy chủ Relay phải bắt đầu bằng wss://');
             return;
           }
+          if (useFb && window.__FB_DIRECT__ && window.__FB_DIRECT__.isReadyForAutoGoLive()) {
+            showToast('🔵 Đang tự tạo phiên Livestream trực tiếp trên Facebook...');
+            const okFb = await window.__FB_DIRECT__.createLiveVideo();
+            if (!okFb) return;
+          }
           if ((useYt && !els.ytKey.value.trim()) || (useFb && !els.fbKey.value.trim())) {
-            showToast('Vui lòng nhập đủ Khóa luồng cho các kênh đã bật.');
+            showToast('Vui lòng nhập đủ Khóa luồng (hoặc đăng nhập Facebook trực tiếp).');
             return;
           }
           const chosenMime = pickMimeType();
@@ -2051,60 +3373,150 @@
         try {
           const ws = new WebSocket(relayUrl);
           state.ws = ws;
-          ws.onopen = () => {
-            addLog('Đã kết nối Relay thành công! Đang đẩy luồng lên YouTube/Facebook...', 'success');
-            ws.send(JSON.stringify({ type: 'start', config }));
-            beginLiveUI(true);
-            startLiveMediaRecorder(ws, config.bitrate);
-          };
-          ws.onmessage = (ev) => {
-            try {
-              const msg = JSON.parse(ev.data);
-              if (msg.log) addLog(`[Relay] ${msg.log}`, msg.level || 'info');
-            } catch (e) {}
-          };
-          ws.onerror = () => {
-            addLog('Lỗi kết nối Máy chủ Relay.', 'error');
-            stopLive();
-          };
-          ws.onclose = () => {
-            if (state.isLive) stopLive();
-          };
+          state.userStoppedLive = false;
+          state._lastLiveRelay = relayUrl;
+          state._lastLiveConfig = config;
+          state._reconnectAttempts = 0;
+
+          function attachRelaySocket(targetWs, cfg) {
+            state.ws = targetWs;
+            targetWs.onopen = () => {
+              state._reconnectAttempts = 0;
+              addLog('Đã kết nối Relay thành công! Đang đẩy luồng lên YouTube/Facebook...', 'success');
+              targetWs.send(JSON.stringify({ type: 'start', config: cfg }));
+              if (!state.isLive) beginLiveUI(true);
+              startLiveMediaRecorder(targetWs, cfg.bitrate);
+            };
+            targetWs.onmessage = (ev) => {
+              try {
+                const msg = JSON.parse(ev.data);
+                if (msg.log) addLog(`[Relay] ${msg.log}`, msg.level || 'info');
+              } catch (e) {}
+            };
+            targetWs.onerror = () => {
+              addLog('⚠️ Kết nối Relay bị gián đoạn tạm thời...', 'warn');
+            };
+            targetWs.onclose = (ev) => {
+              if (state.liveRecorder && state.liveRecorder.state !== 'inactive') {
+                try { state.liveRecorder.stop(); } catch (e) {}
+              }
+              state.liveRecorder = null;
+              if (state.isLive && !state.userStoppedLive) {
+                if ((state._reconnectAttempts || 0) < 8) {
+                  state._reconnectAttempts = (state._reconnectAttempts || 0) + 1;
+                  addLog(`🔄 Mất kết nối khi xoay máy/đổi mạng (mã ${ev.code}) — đang tự nối lại lần ${state._reconnectAttempts}...`, 'warn');
+                  setTimeout(() => {
+                    if (!state.isLive || state.userStoppedLive) return;
+                    try {
+                      if (els.video && els.video.srcObject && els.video.paused) els.video.play().catch(() => {});
+                      const retryWs = new WebSocket(state._lastLiveRelay);
+                      attachRelaySocket(retryWs, state._lastLiveConfig);
+                    } catch (e) {
+                      stopLive();
+                    }
+                  }, 700);
+                } else {
+                  addLog('❌ Không thể tự kết nối lại Relay sau nhiều lần thử.', 'error');
+                  stopLive();
+                }
+              }
+            };
+          }
+          attachRelaySocket(ws, config);
         } catch (err) {
           addLog(`Lỗi kết nối: ${err.message}`, 'error');
         }
       }
 
       function startLiveMediaRecorder(ws, bps) {
-        const composed = buildComposedStream();
-        const mime = pickMimeType();
-        const rec = new MediaRecorder(composed, mime ? { mimeType: mime, videoBitsPerSecond: bps } : { videoBitsPerSecond: bps });
-        state.liveRecorder = rec;
-        state.bytesSentWindow = 0;
-        state.lastBitrateTick = Date.now();
-        requestScreenWakeLock();
-        rec.ondataavailable = (ev) => {
-          if (ev.data && ev.data.size > 0 && ws.readyState === WebSocket.OPEN) {
-            // Chống nghẽn hàng đợi mạng khi 4G yếu
-            if (ws.bufferedAmount > 2500000) {
-              return;
-            }
-            ws.send(ev.data);
-            state.bytesSentWindow += ev.data.size;
-            const now = Date.now();
-            if (now - state.lastBitrateTick >= 1000) {
-              els.bitrateReadout.textContent = `${Math.round((state.bytesSentWindow * 8) / (now - state.lastBitrateTick)).toLocaleString('vi-VN')} kbps`;
-              state.bytesSentWindow = 0;
-              state.lastBitrateTick = now;
+        try {
+          const composed = buildComposedStream();
+          const vCount = composed.getVideoTracks().length;
+          const aCount = composed.getAudioTracks().length;
+          const preferred = pickMimeType();
+          const isRenderTarget = /onrender\.com/i.test(ws.url || '');
+          const effBps = isRenderTarget ? Math.min(bps, 950000) : bps;
+          const attempts = [
+            preferred ? { mimeType: preferred, videoBitsPerSecond: effBps, audioBitsPerSecond: 128000 } : null,
+            preferred ? { mimeType: preferred, videoBitsPerSecond: effBps } : null,
+            { mimeType: 'video/webm;codecs=vp8,opus', videoBitsPerSecond: effBps },
+            { mimeType: 'video/webm', videoBitsPerSecond: effBps },
+            { videoBitsPerSecond: effBps },
+            {}
+          ].filter(Boolean);
+
+          let rec = null;
+          let usedMime = 'mặc định';
+          let lastErr = null;
+          for (const opts of attempts) {
+            try {
+              if (opts.mimeType && !MediaRecorder.isTypeSupported(opts.mimeType)) continue;
+              rec = Object.keys(opts).length ? new MediaRecorder(composed, opts) : new MediaRecorder(composed);
+              usedMime = opts.mimeType || rec.mimeType || 'mặc định';
+              break;
+            } catch (e) {
+              lastErr = e;
             }
           }
-        };
-        rec.start(250);
+          if (!rec) {
+            addLog(`❌ Trình duyệt không khởi tạo được MediaRecorder: ${lastErr ? lastErr.message : 'không hỗ trợ'}`, 'error');
+            return;
+          }
+
+          state.liveRecorder = rec;
+          state.bytesSentWindow = 0;
+          state.lastBitrateTick = Date.now();
+          let sentChunks = 0;
+          requestScreenWakeLock();
+
+          rec.onerror = (ev) => {
+            addLog(`⚠️ MediaRecorder bị khựng khi xoay máy: ${(ev && ev.error && ev.error.message) || 'unknown'} — đang tự khôi phục...`, 'warn');
+            if (state.isLive && !state.userStoppedLive && ws.readyState === WebSocket.OPEN) {
+              setTimeout(() => {
+                if (state.isLive && !state.userStoppedLive && ws.readyState === WebSocket.OPEN) {
+                  if (els.video && els.video.paused) els.video.play().catch(() => {});
+                  ws.send(JSON.stringify({ type: 'start', config: state._lastLiveConfig }));
+                  startLiveMediaRecorder(ws, bps);
+                }
+              }, 400);
+            }
+          };
+
+          rec.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0 && ws.readyState === WebSocket.OPEN) {
+              sentChunks++;
+              // Không bao giờ bỏ 10 gói đầu (chứa header video/audio); siết ngưỡng nghẽn còn 350KB để không bao giờ tích trễ
+              if (sentChunks > 10 && ws.bufferedAmount > 350000) {
+                return;
+              }
+              ws.send(ev.data);
+              state.bytesSentWindow += ev.data.size;
+              const now = Date.now();
+              if (now - state.lastBitrateTick >= 1000) {
+                els.bitrateReadout.textContent = `${Math.round((state.bytesSentWindow * 8) / (now - state.lastBitrateTick)).toLocaleString('vi-VN')} kbps`;
+                state.bytesSentWindow = 0;
+                state.lastBitrateTick = now;
+              }
+            }
+          };
+
+          rec.start(isRenderTarget ? 250 : 150);
+          addLog(`🎥 Đang ghi & gửi luồng (${usedMime} · V:${vCount} A:${aCount})...`, 'info');
+
+          setTimeout(() => {
+            if (state.isLive && sentChunks === 0) {
+              addLog('⚠️ Trình duyệt chưa xuất gói video nào — hãy thử mở bằng Chrome hoặc tắt bớt tab nặng.', 'warn');
+            }
+          }, 4000);
+        } catch (err) {
+          addLog(`❌ Lỗi khởi động ghi luồng: ${err.message}`, 'error');
+        }
       }
 
       function beginLiveUI(isRealRelay) {
         state.isLive = true;
         state.liveStartTime = Date.now();
+        if (typeof window.__onLiveStatusChange === "function") window.__onLiveStatusChange(true, state.liveStartTime);
         els.liveTimerBadge.classList.remove('hidden');
         els.liveTimerBadge.classList.add('flex');
         els.goLiveText.textContent = 'DỪNG PHÁT LIVE';
@@ -2118,7 +3530,12 @@
       }
 
       function stopLive() {
+        if (window.__FB_DIRECT__ && typeof window.__FB_DIRECT__.endLiveVideoIfAny === 'function') {
+          window.__FB_DIRECT__.endLiveVideoIfAny();
+        }
+        state.userStoppedLive = true;
         state.isLive = false;
+        if (typeof window.__onLiveStatusChange === "function") window.__onLiveStatusChange(false, 0);
         if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
         if (state.liveRecorder && state.liveRecorder.state !== 'inactive') {
           try { state.liveRecorder.stop(); } catch (e) {}
@@ -2229,6 +3646,10 @@
         if (state.mode === 'camera') startCamera();
       });
       els.btnOrientation.addEventListener('click', () => {
+        if (state.isLive) {
+          showToast('Đang phát Live — khóa xoay khung hình để không mất kết nối Facebook/YouTube');
+          return;
+        }
         state.orientation = state.orientation === 'landscape' ? 'portrait' : 'landscape';
         syncCanvasSize();
       });
@@ -2243,6 +3664,7 @@
       els.btnMuteMic.addEventListener('click', () => {
         state.micMuted = !state.micMuted;
         if (state.stream) state.stream.getAudioTracks().forEach(t => { t.enabled = !state.micMuted; });
+        if (state.audioGain) state.audioGain.gain.value = state.micMuted ? 0 : 1.15;
         els.micStatusLabel.textContent = state.micMuted ? 'Micro: Đã tắt tiếng' : 'Micro: Đang mở';
         els.micIcon.setAttribute('data-lucide', state.micMuted ? 'mic-off' : 'mic');
         els.micIcon.className = `w-4 h-4 ${state.micMuted ? 'text-rose-400' : 'text-emerald-400'}`;
@@ -2308,11 +3730,110 @@
         });
       }
 
+      // === ĐA MÔN THỂ THAO & ĐỒNG HỒ THI ĐẤU ===
+      function populatePeriodOptions(sport) {
+        if (!els.matchPeriodSelect) return;
+        const opts = sport === 'basketball'
+          ? [['Q1', 'Hiệp 1 (Q1)'], ['Q2', 'Hiệp 2 (Q2)'], ['Q3', 'Hiệp 3 (Q3)'], ['Q4', 'Hiệp 4 (Q4)'], ['OT', 'Hiệp phụ (OT)']]
+          : [['H1', 'Hiệp 1 (H1)'], ['HT', 'Giữa hiệp (HT)'], ['H2', 'Hiệp 2 (H2)'], ['HP1', 'Hiệp phụ 1'], ['HP2', 'Hiệp phụ 2'], ['PEN', 'Luân lưu'], ['FT', 'Hết giờ (FT)']];
+        els.matchPeriodSelect.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+        if (!opts.some(([v]) => v === state.match.period)) {
+          state.match.period = opts[0][0];
+        }
+        els.matchPeriodSelect.value = state.match.period;
+      }
+
+      if (els.scoreSport) {
+        els.scoreSport.addEventListener('change', () => {
+          const sp = els.scoreSport.value;
+          state.match.sport = sp;
+          state.match.clockRunning = false;
+          if (sp === 'football') {
+            state.match.period = 'H1';
+            state.match.clockSeconds = 0;
+            if (!state.match.tournament || state.match.tournament.includes('PICKLEBALL')) state.match.tournament = 'GIẢI BÓNG ĐÁ GIAO HỮU';
+            if (!state.match.category || state.match.category.includes('ĐÔI NAM')) state.match.category = 'VÒNG BẢNG';
+          } else if (sp === 'basketball') {
+            state.match.period = 'Q1';
+            state.match.clockSeconds = 0;
+            if (!state.match.tournament || state.match.tournament.includes('PICKLEBALL')) state.match.tournament = 'GIẢI BÓNG RỔ OPEN';
+          } else if (sp === 'badminton') {
+            if (!state.match.tournament || state.match.tournament.includes('PICKLEBALL')) state.match.tournament = 'GIẢI CẦU LÔNG OPEN';
+          }
+          populatePeriodOptions(sp);
+          broadcastLocalScore();
+        });
+      }
+
+      if (els.matchPeriodSelect) {
+        els.matchPeriodSelect.addEventListener('change', () => {
+          state.match.period = els.matchPeriodSelect.value;
+          if (state.match.sport === 'football' && state.match.period === 'H2' && state.match.clockSeconds < 45 * 60) {
+            state.match.clockSeconds = 45 * 60;
+          }
+          broadcastLocalScore();
+        });
+      }
+
+      if (els.matchExtraTime) {
+        els.matchExtraTime.addEventListener('change', () => {
+          state.match.extraTime = Number(els.matchExtraTime.value) || 0;
+          broadcastLocalScore();
+        });
+      }
+
+      function toggleMatchClock() {
+        state.match.clockRunning = !state.match.clockRunning;
+        syncScoreUI();
+        broadcastLocalScore();
+      }
+
+      ['btnClockToggle', 'btnHudClockToggle'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.addEventListener('click', toggleMatchClock);
+      });
+
+      const btnClockReset = document.getElementById('btnClockReset');
+      if (btnClockReset) btnClockReset.addEventListener('click', () => {
+        state.match.clockRunning = false;
+        state.match.clockSeconds = (state.match.sport === 'football' && state.match.period === 'H2') ? 45 * 60 : 0;
+        broadcastLocalScore();
+      });
+
+      const btnClockMinus1 = document.getElementById('btnClockMinus1');
+      if (btnClockMinus1) btnClockMinus1.addEventListener('click', () => {
+        state.match.clockSeconds = Math.max(0, (Number(state.match.clockSeconds) || 0) - 60);
+        broadcastLocalScore();
+      });
+
+      const btnClockPlus1 = document.getElementById('btnClockPlus1');
+      if (btnClockPlus1) btnClockPlus1.addEventListener('click', () => {
+        state.match.clockSeconds = (Number(state.match.clockSeconds) || 0) + 60;
+        broadcastLocalScore();
+      });
+
+      [['btnBballT1P2', 1, 2], ['btnBballT1P3', 1, 3], ['btnBballT2P2', 2, 2], ['btnBballT2P3', 2, 3]].forEach(([id, team, pts]) => {
+        const b = document.getElementById(id);
+        if (b) b.addEventListener('click', () => {
+          pushScoreSnapshot();
+          if (team === 1) state.match.score1 = (Number(state.match.score1) || 0) + pts;
+          else state.match.score2 = (Number(state.match.score2) || 0) + pts;
+          broadcastLocalScore();
+        });
+      });
+
+      setInterval(() => {
+        if (state.match.clockRunning && (state.match.sport === 'football' || state.match.sport === 'basketball')) {
+          state.match.clockSeconds = (Number(state.match.clockSeconds) || 0) + 1;
+          syncScoreUI();
+        }
+      }, 1000);
+
       function getRefereeShareUrl() {
         const room = (els.roomCodeInput.value || 'SAN-1').trim().toUpperCase();
         let base = '';
         if (/^https?:$/i.test(location.protocol) && location.host) {
-          base = `${location.origin}${location.pathname.replace(/index\.html$/, '')}`;
+          base = `${location.origin}${location.pathname.replace(/(index|live)\.html$/, '').replace(/\/live\/?$/, '/')}`;
         } else {
           const relayRaw = normalizeWssUrl(els.relayUrl.value);
           if (relayRaw && /^wss?:\/\//i.test(relayRaw)) {
@@ -2445,15 +3966,16 @@
         });
       });
       els.btnAutoFillRelay.addEventListener('click', () => {
-        if (/^https?:$/i.test(location.protocol) && location.host) {
+        const isRenderOrLocal = /onrender\.com$|localhost|127\.0\.0\.1/i.test(location.hostname);
+        if (isRenderOrLocal && /^https?:$/i.test(location.protocol) && location.host) {
           const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
           els.relayUrl.value = `${proto}//${location.host}`;
-          saveSettings();
-          connectRefereeRoom();
-          showToast('Đã tự điền địa chỉ Relay!');
         } else {
-          showToast('Hãy nhập wss://ten-mien-render.onrender.com');
+          els.relayUrl.value = DEFAULT_RELAY_WSS;
         }
+        saveSettings();
+        connectRefereeRoom();
+        showToast('Đã tự điền địa chỉ Relay Render!');
       });
 
       // Multi-Logo upload
@@ -2487,14 +4009,46 @@
       });
 
       [els.qualitySelect, els.fpsSelect].forEach(el => {
-        el.addEventListener('change', () => { syncCanvasSize(); if (state.mode === 'camera') startCamera(); });
+        el.addEventListener('change', () => {
+          if (state.isLive) {
+            showToast('Đang phát Live — hãy dừng Live trước khi đổi độ phân giải/FPS');
+            return;
+          }
+          syncCanvasSize();
+          if (state.mode === 'camera') startCamera();
+        });
       });
+
+      // Giữ camera & audio chạy liên tục không bị khựng khi xoay vật lý điện thoại (Dọc <-> Ngang) lúc đang Live
+      function keepLiveAliveOnRotate() {
+        if (!state.isLive) return;
+        setTimeout(() => {
+          if (els.video && els.video.srcObject && els.video.paused) {
+            els.video.play().catch(() => {});
+          }
+          if (state.audioCtx && state.audioCtx.state === 'suspended') {
+            state.audioCtx.resume().catch(() => {});
+          }
+        }, 180);
+      }
+      window.addEventListener('orientationchange', keepLiveAliveOnRotate);
+      window.addEventListener('resize', keepLiveAliveOnRotate);
+      if (screen && screen.orientation && typeof screen.orientation.addEventListener === 'function') {
+        screen.orientation.addEventListener('change', keepLiveAliveOnRotate);
+      }
 
       // --- Firebase Sync with PICKLEBALL MANAGER ---
       function initPickleballManagerFirebase() {
         const statusEl = document.getElementById('fbManagerStatus');
         const previewEl = document.getElementById('fbManagerMatchPreview');
         const toggleEl = document.getElementById('fbManagerSyncEnabled');
+        // Khi mở từ nút Livestream trên thanh chính (không có tourId) -> cắt hoàn toàn tự lấy dữ liệu từ các giải đấu!
+        if (!URL_TOUR_ID) {
+          const card = statusEl ? statusEl.closest('.glass-panel') : null;
+          if (card) card.style.display = 'none';
+          if (toggleEl) toggleEl.checked = false;
+          return;
+        }
         if (typeof firebase === 'undefined') {
           if (statusEl) statusEl.textContent = 'Không tải được Firebase SDK (dùng đồng bộ thủ công)';
           return;
@@ -2508,7 +4062,14 @@
           };
           const app = firebase.apps.length ? firebase.apps[0] : firebase.initializeApp(fbConfig);
           const db = firebase.database(app);
-          const liveRef = db.ref('oc_pickleball_pro_sync/activeLiveMatch');
+          const livePath = URL_TOUR_ID
+            ? ('oc_pickleball_pro_sync/tournamentLive/' + URL_TOUR_ID + '/activeLiveMatch')
+            : 'oc_pickleball_pro_sync/activeLiveMatch';
+          if (URL_TOUR_NAME) {
+            state.match.tournament = URL_TOUR_NAME;
+            syncScoreUI();
+          }
+          const liveRef = db.ref(livePath);
 
           liveRef.on('value', (snap) => {
             const data = snap.val();
@@ -2523,6 +4084,9 @@
             }
             if (toggleEl && !toggleEl.checked) return;
 
+            if (data.tournament && String(data.tournament).trim()) {
+              state.match.tournament = String(data.tournament).trim();
+            }
             state.match.category = data.category || state.match.category;
             state.match.team1 = data.team1 || state.match.team1;
             state.match.team2 = data.team2 || state.match.team2;
@@ -2531,6 +4095,19 @@
             state.match.servingTeam = Number(data.servingTeam) || 1;
             state.match.serverHand = Number(data.serverHand) || 2;
             syncScoreUI();
+            // Khi Admin mở khóa cho phép trận đấu mới -> tự động nạp trận & tự động phát Live nếu đã bật Camera + Khóa luồng
+            if (data.autoLiveAllowed && data.updatedAt && data.updatedAt !== window.__lastAdminAutoLiveTs) {
+              window.__lastAdminAutoLiveTs = data.updatedAt;
+              if (statusEl) statusEl.textContent = `🟢 Admin đã mở trận: ${state.match.team1} vs ${state.match.team2}`;
+              showToast(`🟢 Admin đã mở trận: ${state.match.team1} vs ${state.match.team2}`);
+              const autoStartChk = document.getElementById('autoStartOnAdminAllow');
+              const isFresh = (Date.now() - Number(data.updatedAt)) < 15000;
+              const hasDest = (els.ytEnabled.checked && els.ytKey.value.trim()) || (els.fbEnabled.checked && els.fbKey.value.trim());
+              if (autoStartChk && autoStartChk.checked && isFresh && !state.isLive && state.mode !== 'idle' && hasDest) {
+                addLog('⚡ Admin vừa mở khóa trận đấu — tự động kích hoạt phát Livestream!', 'success');
+                setTimeout(() => { if (!state.isLive) startLive(); }, 400);
+              }
+            }
             if (statusEl) statusEl.textContent = `🔴 Đang đồng bộ: ${data.team1} vs ${data.team2}`;
           });
         } catch (err) {
@@ -2541,13 +4118,884 @@
       // Init
       loadSettings();
       autoFillRelayIfHosted();
+      // Đánh thức trước máy chủ Render để bấm Live là kết nối tức thì (0 giây chờ)
+      try { fetch('https://liverstremer.onrender.com/', { mode: 'no-cors' }).catch(() => {}); } catch (e) {}
       syncCanvasSize();
       syncScoreUI();
       updatePlatformChips();
       connectRefereeRoom();
       initPickleballManagerFirebase();
       if (window.lucide) lucide.createIcons();
+    
+      // Cầu nối nội bộ để đồng bộ 2 chiều Điện thoại <-> Máy tính truy cập đầy đủ trạng thái
+      window.__STUDIO__ = {
+        state,
+        replayState,
+        lineupState,
+        syncScoreUI,
+        broadcastLocalScore,
+        populatePeriodOptions,
+        updateLineupButtonsUI,
+        updateReplayButtonUI,
+        showToast,
+        REPLAY_MAX_FRAMES,
+        REPLAY_CAPTURE_MS,
+        els,
+        syncCanvasSize,
+        startRenderLoop,
+        stopMediaTracks,
+        setupAudioPipeline,
+        updateHeaderStatus
+      };
     })();
   </script>
+<!-- STUDIO_CLOUD_SYNC_START -->
+  <style>
+    /* Đảm bảo máy tính / laptop (kể cả khi mở trong tab Live) luôn cuộn mượt và hiện ĐẦY ĐỦ tất cả cài đặt */
+    @media (min-width: 961px) {
+      html, body:not(.fullscreen-live-mode) {
+        height: auto !important;
+        min-height: 100% !important;
+        max-height: none !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+      body:not(.fullscreen-live-mode) #appMain {
+        max-width: 1280px !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1.25fr) minmax(390px, 1fr) !important;
+        gap: 16px !important;
+        align-items: start !important;
+        padding-bottom: 64px !important;
+      }
+      body:not(.fullscreen-live-mode) #leftStageCol {
+        position: sticky !important;
+        top: 12px !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      body:not(.fullscreen-live-mode) #rightControlCol {
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding-bottom: 48px !important;
+      }
+    }
+  </style>
+  <script>
+    (function initSingleStreamStudioSync() {
+      const CLIENT_ID = 'dev_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+      let isApplyingRemote = false;
+      let pushTimer = null;
+      let studioRef = null;
+      let lastRemoteReplayTs = 0;
+      let remoteLiveInfo = { isLive: false, liveStartTime: 0, broadcasterId: '' };
+
+      function getFieldVal(id, fallback = '') {
+        const el = document.getElementById(id);
+        if (!el) return fallback;
+        return el.type === 'checkbox' ? !!el.checked : el.value;
+      }
+
+      function setFieldVal(id, val) {
+        const el = document.getElementById(id);
+        if (!el || val === undefined || val === null) return;
+        if (el.type === 'checkbox') {
+          el.checked = !!val;
+        } else if (document.activeElement !== el) {
+          el.value = String(val);
+        }
+      }
+
+      function formatElapsed(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function updateRemoteBadge() {
+        const el = document.getElementById('singleStreamSyncStatus');
+        if (!el) return;
+        const S = window.__STUDIO__;
+        const localLive = !!(S && S.state && S.state.isLive);
+        if (localLive) {
+          el.className = 'mt-1 text-[11px] font-extrabold text-red-400';
+          el.textContent = `🔴 Máy này đang LIVE · ${formatElapsed(Date.now() - (S.state.liveStartTime || Date.now()))}`;
+        } else if (remoteLiveInfo.isLive) {
+          el.className = 'mt-1 text-[11px] font-extrabold text-amber-300';
+          el.textContent = `🔴 Điện thoại đang LIVE · ${formatElapsed(Date.now() - (remoteLiveInfo.liveStartTime || Date.now()))} (Điều khiển từ xa ON)`;
+        } else {
+          el.className = 'mt-1 text-[10px] font-bold text-sky-400';
+          el.textContent = window.__LIVE_TOUR_LABEL__ ? ('☁️ Luồng riêng: ' + window.__LIVE_TOUR_LABEL__ + ' · Đồng bộ 2 chiều ON') : '☁️ Luồng độc lập · Đồng bộ 2 chiều Điện thoại ↔ Máy tính';
+        }
+      }
+      setInterval(updateRemoteBadge, 1000);
+
+      function collectFullStudioState() {
+        const S = window.__STUDIO__ || {};
+        const matchObj = (S.state && S.state.match) ? S.state.match : {};
+        const localLive = !!(S.state && S.state.isLive);
+        const liveStatus = localLive
+          ? { isLive: true, liveStartTime: S.state.liveStartTime || Date.now(), broadcasterId: CLIENT_ID }
+          : (remoteLiveInfo.isLive && remoteLiveInfo.broadcasterId !== CLIENT_ID
+              ? remoteLiveInfo
+              : { isLive: false, liveStartTime: 0, broadcasterId: '' });
+
+        return {
+          senderId: CLIENT_ID,
+          updatedAt: Date.now(),
+          liveStatus,
+          match: {
+            sport: matchObj.sport || getFieldVal('scoreSport', 'pickleball'),
+            tournament: matchObj.tournament ?? getFieldVal('tournamentName', ''),
+            category: matchObj.category ?? getFieldVal('matchCategory', ''),
+            team1: matchObj.team1 ?? getFieldVal('team1Name', 'Đội 1'),
+            team2: matchObj.team2 ?? getFieldVal('team2Name', 'Đội 2'),
+            score1: Number(matchObj.score1) || 0,
+            score2: Number(matchObj.score2) || 0,
+            set1: Number(matchObj.set1) || 0,
+            set2: Number(matchObj.set2) || 0,
+            servingTeam: Number(matchObj.servingTeam) || 1,
+            serverHand: Number(matchObj.serverHand) || 2,
+            period: matchObj.period || getFieldVal('matchPeriodSelect', 'H1'),
+            clockSeconds: Number(matchObj.clockSeconds) || 0,
+            clockRunning: !!matchObj.clockRunning,
+            clockUpdatedAt: Date.now(),
+            extraTime: Number(matchObj.extraTime) || 0
+          },
+          ui: {
+            scoreEnabled: !!getFieldVal('scoreEnabled', true),
+            scorePos: getFieldVal('scorePos', 'tl'),
+            scoreTheme: getFieldVal('scoreTheme', 'navy-gold'),
+            tickerEnabled: !!getFieldVal('tickerEnabled', true),
+            tickerText: getFieldVal('tickerText', ''),
+            tickerTheme: getFieldVal('tickerTheme', 'emerald'),
+            badgeEnabled: !!getFieldVal('badgeEnabled', true),
+            lineupTitle: getFieldVal('lineupTitle', 'ĐỘI HÌNH RA SÂN'),
+            lineupTeam1: getFieldVal('lineupTeam1', ''),
+            lineupTeam2: getFieldVal('lineupTeam2', ''),
+            lineupVisible: S.lineupState ? !!S.lineupState.visible : false,
+            replayDurationSec: Number(getFieldVal('replayDurationSelect', '5')) || 5,
+            replaySpeed: Number(getFieldVal('replaySpeedSelect', '0.4')) || 0.4
+          }
+        };
+      }
+
+      function pushStudioStateToCloud(extraFields, immediate) {
+        if (!studioRef || isApplyingRemote) return;
+        const doPush = () => {
+          try {
+            const payload = collectFullStudioState();
+            if (extraFields && typeof extraFields === 'object') Object.assign(payload, extraFields);
+            studioRef.set(payload);
+          } catch (e) {}
+        };
+        clearTimeout(pushTimer);
+        if (immediate) doPush();
+        else pushTimer = setTimeout(doPush, 100);
+      }
+
+      function applyRemoteStudioState(data) {
+        if (!data) return;
+        if (data.liveStatus) {
+          remoteLiveInfo = {
+            isLive: !!data.liveStatus.isLive,
+            liveStartTime: Number(data.liveStatus.liveStartTime) || 0,
+            broadcasterId: data.liveStatus.broadcasterId || ''
+          };
+          updateRemoteBadge();
+        }
+        if (data.senderId === CLIENT_ID) return;
+        const S = window.__STUDIO__;
+        if (!S || !S.state) return;
+        isApplyingRemote = true;
+        try {
+          const m = data.match || {};
+          const u = data.ui || {};
+
+          if (m.sport && !new URLSearchParams(window.location.search).get('tourId')) S.state.match.sport = m.sport;
+          if (m.tournament !== undefined) S.state.match.tournament = m.tournament;
+          if (m.category !== undefined) S.state.match.category = m.category;
+          if (m.team1 !== undefined) S.state.match.team1 = m.team1;
+          if (m.team2 !== undefined) S.state.match.team2 = m.team2;
+          if (m.score1 !== undefined) S.state.match.score1 = Number(m.score1) || 0;
+          if (m.score2 !== undefined) S.state.match.score2 = Number(m.score2) || 0;
+          if (m.set1 !== undefined) S.state.match.set1 = Number(m.set1) || 0;
+          if (m.set2 !== undefined) S.state.match.set2 = Number(m.set2) || 0;
+          if (m.servingTeam !== undefined) S.state.match.servingTeam = Number(m.servingTeam) || 1;
+          if (m.serverHand !== undefined) S.state.match.serverHand = Number(m.serverHand) || 2;
+          if (m.period !== undefined) S.state.match.period = m.period;
+          if (m.extraTime !== undefined) S.state.match.extraTime = Number(m.extraTime) || 0;
+          S.state.match.clockRunning = !!m.clockRunning;
+          let syncedSecs = Number(m.clockSeconds) || 0;
+          if (m.clockRunning && m.clockUpdatedAt) {
+            syncedSecs += Math.max(0, Math.floor((Date.now() - Number(m.clockUpdatedAt)) / 1000));
+          }
+          S.state.match.clockSeconds = syncedSecs;
+
+          if (typeof S.populatePeriodOptions === 'function' && m.sport) S.populatePeriodOptions(m.sport);
+          setFieldVal('scoreSport', m.sport);
+          setFieldVal('matchPeriodSelect', m.period);
+          setFieldVal('matchExtraTime', m.extraTime);
+          setFieldVal('scoreEnabled', u.scoreEnabled);
+          setFieldVal('scorePos', u.scorePos);
+          setFieldVal('scoreTheme', u.scoreTheme);
+          setFieldVal('tickerEnabled', u.tickerEnabled);
+          setFieldVal('tickerText', u.tickerText);
+          setFieldVal('tickerTheme', u.tickerTheme);
+          setFieldVal('badgeEnabled', u.badgeEnabled);
+          setFieldVal('lineupTitle', u.lineupTitle);
+          setFieldVal('lineupTeam1', u.lineupTeam1);
+          setFieldVal('lineupTeam2', u.lineupTeam2);
+          setFieldVal('replayDurationSelect', u.replayDurationSec);
+          setFieldVal('replaySpeedSelect', u.replaySpeed);
+
+          if (S.lineupState && u.lineupVisible !== undefined) {
+            S.lineupState.visible = !!u.lineupVisible;
+            if (typeof S.updateLineupButtonsUI === 'function') S.updateLineupButtonsUI();
+          }
+          if (typeof S.syncScoreUI === 'function') S.syncScoreUI();
+
+          if (data.remoteReplayCmd && data.remoteReplayCmd.ts && data.remoteReplayCmd.ts > lastRemoteReplayTs) {
+            lastRemoteReplayTs = data.remoteReplayCmd.ts;
+            if (Date.now() - data.remoteReplayCmd.ts < 8000 && S.replayState && S.replayState.count >= 3) {
+              const dur = Number(data.remoteReplayCmd.durationSec) || 5;
+              const spd = Number(data.remoteReplayCmd.speed) || 0.4;
+              const startIdx = S.replayState.count < S.REPLAY_MAX_FRAMES ? 0 : S.replayState.writeIdx;
+              const full = [];
+              for (let i = 0; i < S.replayState.count; i++) {
+                const idx = (startIdx + i) % S.REPLAY_MAX_FRAMES;
+                if (S.replayState.ring[idx]) full.push(S.replayState.ring[idx]);
+              }
+              const wantFrames = Math.max(4, Math.round((dur * 1000) / S.REPLAY_CAPTURE_MS));
+              S.replayState.durationSec = dur;
+              S.replayState.speed = spd;
+              S.replayState.clip = full.slice(Math.max(0, full.length - wantFrames));
+              S.replayState.startTs = Date.now();
+              S.replayState.active = true;
+              if (typeof S.updateReplayButtonUI === 'function') S.updateReplayButtonUI();
+              if (typeof S.showToast === 'function') S.showToast(`⏪ Đang phát Quay chậm (${dur}s · ${spd}x) lên sóng`);
+            }
+          }
+        } finally {
+          setTimeout(() => { isApplyingRemote = false; }, 160);
+        }
+      }
+
+      window.__onLiveStatusChange = function(isLiveNow, startTs) {
+        remoteLiveInfo = isLiveNow
+          ? { isLive: true, liveStartTime: startTs || Date.now(), broadcasterId: CLIENT_ID }
+          : { isLive: false, liveStartTime: 0, broadcasterId: '' };
+        updateRemoteBadge();
+        pushStudioStateToCloud({ liveStatus: remoteLiveInfo }, true);
+      };
+
+      function attachStudioSync() {
+        if (typeof firebase === 'undefined' || !firebase.database || !window.__STUDIO__) {
+          setTimeout(attachStudioSync, 350);
+          return;
+        }
+        try {
+          const fbConfig = {
+            databaseURL: "https://ocpickleball-69953-default-rtdb.firebaseio.com",
+            projectId: "ocpickleball-69953"
+          };
+          const app = firebase.apps.length ? firebase.apps[0] : firebase.initializeApp(fbConfig);
+          const db = firebase.database(app);
+          const __p = new URLSearchParams(window.location.search);
+          const __tid = (__p.get('tourId') || '').trim().replace(/[.#$\[\]\/]/g, '_');
+          const __tname = (__p.get('tourName') || '').trim();
+          window.__LIVE_TOUR_LABEL__ = __tname || __tid || '';
+          const studioPath = __tid
+            ? ('oc_pickleball_pro_sync/tournamentLive/' + __tid + '/studioState')
+            : 'oc_pickleball_pro_sync/liveStudioState';
+          studioRef = db.ref(studioPath);
+
+          studioRef.on('value', (snap) => {
+            const val = snap.val();
+            if (val) applyRemoteStudioState(val);
+          });
+
+          const statusEl = document.getElementById('fbManagerStatus');
+          if (statusEl && !document.getElementById('singleStreamSyncStatus')) {
+            const badge = document.createElement('div');
+            badge.id = 'singleStreamSyncStatus';
+            statusEl.parentNode && statusEl.parentNode.appendChild(badge);
+            updateRemoteBadge();
+          }
+
+          const watchIds = [
+            'tournamentName', 'matchCategory', 'team1Name', 'team2Name',
+            'scoreSport', 'scorePos', 'scoreTheme', 'scoreEnabled',
+            'matchPeriodSelect', 'matchExtraTime',
+            'tickerEnabled', 'tickerText', 'tickerTheme', 'badgeEnabled',
+            'lineupTitle', 'lineupTeam1', 'lineupTeam2',
+            'replayDurationSelect', 'replaySpeedSelect'
+          ];
+          watchIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('change', () => pushStudioStateToCloud());
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+              el.addEventListener('input', () => pushStudioStateToCloud());
+            }
+          });
+
+          const clickIds = [
+            'btnLocalP1', 'btnLocalM1', 'btnLocalP2', 'btnLocalM2',
+            'btnLocalSetP1', 'btnLocalSetM1', 'btnLocalSetP2', 'btnLocalSetM2',
+            'btnLocalServe1', 'btnLocalServe2', 'btnLocalHand1', 'btnLocalHand2',
+            'btnAutoScorePoint', 'btnAutoSwitchServe', 'btnLocalUndo', 'btnLocalReset',
+            'btnHudScorePoint', 'btnHudSwitchServe', 'btnHudUndo',
+            'btnClockToggle', 'btnHudClockToggle', 'btnClockReset', 'btnClockMinus1', 'btnClockPlus1',
+            'btnBballT1P2', 'btnBballT1P3', 'btnBballT2P2', 'btnBballT2P3',
+            'btnToggleLineup', 'btnHudLineup'
+          ];
+          clickIds.forEach(id => {
+            const b = document.getElementById(id);
+            if (b) b.addEventListener('click', () => setTimeout(() => pushStudioStateToCloud(), 40));
+          });
+
+          const btnBroadcastReplay = document.getElementById('btnBroadcastReplayNow');
+          if (btnBroadcastReplay) {
+            btnBroadcastReplay.addEventListener('click', () => {
+              pushStudioStateToCloud({
+                remoteReplayCmd: {
+                  action: 'play',
+                  ts: Date.now(),
+                  durationSec: Number(getFieldVal('replayDurationSelect', '5')) || 5,
+                  speed: Number(getFieldVal('replaySpeedSelect', '0.4')) || 0.4
+                }
+              }, true);
+            });
+          }
+        } catch (err) {
+          console.warn('Single-stream studio sync init error:', err);
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', attachStudioSync);
+      } else {
+        attachStudioSync();
+      }
+    })();
+  </script>
+<!-- STUDIO_CLOUD_SYNC_END -->
+<!-- SCREEN_PIP_BG_SCRIPT_START -->
+  <script>
+    (function initScreenShareAndBackgroundLive() {
+      let screenStream = null;
+      let pipCamStream = null;
+
+      function getStudio() {
+        return window.__STUDIO__ || null;
+      }
+
+      function stopScreenPipStreams() {
+        if (screenStream) {
+          screenStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+          screenStream = null;
+        }
+        if (pipCamStream) {
+          pipCamStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+          pipCamStream = null;
+        }
+        const scrEl = document.getElementById('screenVideo');
+        if (scrEl) scrEl.srcObject = null;
+        const btnLbl = document.getElementById('btnToggleScreenLabel');
+        if (btnLbl) btnLbl.textContent = '🖥️ Live Màn Hình';
+      }
+
+      async function startPipCameraIfNeeded(mode) {
+        if (pipCamStream) {
+          pipCamStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+          pipCamStream = null;
+        }
+        const S = getStudio();
+        if (!S || !S.els || !S.els.video) return;
+        if (mode === 'off') {
+          S.els.video.srcObject = null;
+          return;
+        }
+        const facing = mode === 'front' ? 'user' : 'environment';
+        try {
+          pipCamStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 360 } },
+            audio: false
+          });
+          S.els.video.srcObject = pipCamStream;
+          await S.els.video.play().catch(() => {});
+          if (S.showToast) S.showToast(mode === 'front' ? '🤳 Đã bật Camera trước ở góc' : '📷 Đã bật Camera sau ở góc');
+        } catch (err) {
+          if (S.showToast) S.showToast('Không mở được Camera góc: ' + err.message);
+          const sel = document.getElementById('screenPipCamMode');
+          if (sel) sel.value = 'off';
+        }
+      }
+
+      async function toggleScreenShareMode() {
+        const S = getStudio();
+        if (!S || !S.state) return;
+
+        if (S.state.mode === 'screen') {
+          if (S.state.isLive) {
+            if (S.showToast) S.showToast('Đang phát Live — hãy dừng Live trước khi tắt chia sẻ màn hình');
+            return;
+          }
+          stopScreenPipStreams();
+          S.state.mode = 'idle';
+          if (S.els.emptyOverlay) S.els.emptyOverlay.classList.remove('hidden');
+          if (S.els.stageTopBar) S.els.stageTopBar.classList.add('hidden');
+          if (S.updateHeaderStatus) S.updateHeaderStatus('Chờ kết nối', 'bg-zinc-500');
+          return;
+        }
+
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+          alert('Trình duyệt hiện tại không hỗ trợ quay màn hình web (getDisplayMedia). Trên điện thoại hãy dùng Chrome mới nhất hoặc mở bằng máy tính (Chrome/Cốc Cốc/Edge).');
+          return;
+        }
+
+        try {
+          const fps = Number(S.els.fpsSelect ? S.els.fpsSelect.value : 30) || 30;
+          const dispStream = await navigator.mediaDevices.getDisplayMedia({
+            video: { frameRate: fps },
+            audio: true
+          });
+
+          // Lấy thêm Micro để bình luận khi quay màn hình
+          let micStream = null;
+          try {
+            micStream = await navigator.mediaDevices.getUserMedia({
+              audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+              video: false
+            });
+          } catch (e) {}
+
+          if (typeof S.stopMediaTracks === 'function') S.stopMediaTracks();
+          stopScreenPipStreams();
+          screenStream = dispStream;
+
+          // Gộp audio hệ thống (nếu có) + mic vào state.stream để setupAudioPipeline trộn sạch sẽ
+          const audioTracks = [
+            ...(dispStream.getAudioTracks() || []),
+            ...(micStream ? micStream.getAudioTracks() : [])
+          ];
+          S.state.stream = new MediaStream([
+            ...dispStream.getVideoTracks(),
+            ...audioTracks
+          ]);
+          if (typeof S.setupAudioPipeline === 'function') S.setupAudioPipeline(S.state.stream);
+
+          const scrEl = document.getElementById('screenVideo');
+          if (scrEl) {
+            scrEl.srcObject = dispStream;
+            await scrEl.play().catch(() => {});
+          }
+
+          S.state.mode = 'screen';
+          if (typeof S.syncCanvasSize === 'function') S.syncCanvasSize();
+          if (S.els.emptyOverlay) S.els.emptyOverlay.classList.add('hidden');
+          if (S.els.stageTopBar) S.els.stageTopBar.classList.remove('hidden');
+          if (S.els.stageSourceChip) S.els.stageSourceChip.textContent = 'MÀN HÌNH';
+          if (S.updateHeaderStatus) S.updateHeaderStatus('Màn hình sẵn sàng', 'bg-indigo-400');
+
+          const btnLbl = document.getElementById('btnToggleScreenLabel');
+          if (btnLbl) btnLbl.textContent = '⏹ Tắt Màn Hình';
+
+          // Nếu người dùng đã chọn sẵn Cam Trước hoặc Cam Sau -> bật luôn
+          const camSel = document.getElementById('screenPipCamMode');
+          if (camSel && camSel.value !== 'off') {
+            await startPipCameraIfNeeded(camSel.value);
+          }
+
+          dispStream.getVideoTracks()[0].addEventListener('ended', () => {
+            stopScreenPipStreams();
+            if (S.state.mode === 'screen') {
+              S.state.mode = 'idle';
+              if (S.els.emptyOverlay) S.els.emptyOverlay.classList.remove('hidden');
+              if (S.updateHeaderStatus) S.updateHeaderStatus('Đã dừng chia sẻ màn hình', 'bg-zinc-500');
+            }
+          });
+
+          if (typeof S.startRenderLoop === 'function') S.startRenderLoop();
+          if (S.showToast) S.showToast('🖥️ Đã bật Live Màn Hình! Có thể chuyển tab khác vẫn chạy ngầm.');
+        } catch (err) {
+          if (S.showToast) S.showToast('Chưa cấp quyền chia sẻ màn hình: ' + err.message);
+        }
+      }
+
+      function wireScreenAndOverlayControls() {
+        const S = getStudio();
+        if (!S || !S.els) {
+          setTimeout(wireScreenAndOverlayControls, 250);
+          return;
+        }
+
+        const btnHero = document.getElementById('btnStartScreenHero');
+        const btnToggle = document.getElementById('btnToggleScreenMode');
+        if (btnHero) btnHero.addEventListener('click', toggleScreenShareMode);
+        if (btnToggle) btnToggle.addEventListener('click', toggleScreenShareMode);
+
+        const camSel = document.getElementById('screenPipCamMode');
+        if (camSel) {
+          camSel.addEventListener('change', async () => {
+            if (S.state.mode === 'screen') {
+              await startPipCameraIfNeeded(camSel.value);
+            } else if (S.state.mode === 'camera') {
+              // Cho phép đổi nhanh Cam Trước / Sau ngay cả khi đang quay Camera thường
+              if (camSel.value === 'front' || camSel.value === 'back') {
+                S.state.facingMode = camSel.value === 'front' ? 'user' : 'environment';
+                if (S.els.btnSwitchCam) S.els.btnSwitchCam.click();
+              }
+            }
+          });
+        }
+
+        // Đồng bộ 2 chiều Bảng tỉ số + tự động hiện/ẩn ĐỦ BỘ nút ghi điểm trên màn hình
+        const qScore = document.getElementById('quickToggleScoreboard');
+        const mainScore = document.getElementById('scoreEnabled');
+        const liveScoreHudEl = document.getElementById('liveScoreHud');
+        const hudButtonsRowEl = document.getElementById('hudButtonsRow');
+        const btnToggleHudEl = document.getElementById('btnToggleHud');
+
+        function applyScoreboardAndHudVisibility(enabled) {
+          if (liveScoreHudEl) liveScoreHudEl.style.display = enabled ? 'flex' : 'none';
+          const scrInline = document.getElementById('screenInlineScorePanel');
+          if (scrInline) scrInline.style.display = enabled ? 'block' : 'none';
+          const hudMetaEl = document.getElementById('hudMetaRow');
+          if (hudMetaEl) hudMetaEl.style.display = enabled ? 'flex' : 'none';
+          // Hiện/ẩn đủ bộ phần chỉnh tỷ số trong tab Tỷ số (trừ thẻ Liên Kết & Nối Sân)
+          const tabSb = document.getElementById('tab-scoreboard');
+          if (tabSb) {
+            const cards = tabSb.querySelectorAll(':scope > div');
+            cards.forEach((c, idx) => {
+              if (idx >= 2) c.style.display = enabled ? '' : 'none';
+            });
+          }
+          if (enabled) {
+            if (S.state) S.state.hudCollapsed = false;
+            if (hudButtonsRowEl) hudButtonsRowEl.classList.remove('hidden');
+            if (btnToggleHudEl) btnToggleHudEl.textContent = 'Ẩn nút';
+            if (typeof S.syncScoreUI === 'function') S.syncScoreUI();
+          }
+        }
+
+        if (qScore && mainScore) {
+          qScore.checked = mainScore.checked;
+          applyScoreboardAndHudVisibility(mainScore.checked);
+          qScore.addEventListener('change', () => {
+            mainScore.checked = qScore.checked;
+            applyScoreboardAndHudVisibility(qScore.checked);
+            mainScore.dispatchEvent(new Event('change'));
+          });
+          mainScore.addEventListener('change', () => {
+            qScore.checked = mainScore.checked;
+            applyScoreboardAndHudVisibility(mainScore.checked);
+          });
+        }
+
+        const qTicker = document.getElementById('quickToggleTicker');
+        const mainTicker = document.getElementById('tickerEnabled');
+        if (qTicker && mainTicker) {
+          qTicker.checked = mainTicker.checked;
+          qTicker.addEventListener('change', () => {
+            mainTicker.checked = qTicker.checked;
+            mainTicker.dispatchEvent(new Event('change'));
+          });
+          mainTicker.addEventListener('change', () => { qTicker.checked = mainTicker.checked; });
+        }
+
+        // Giữ âm thanh & luồng sống khi chuyển tab để cài Facebook/YouTube trên cùng 1 máy
+        document.addEventListener('visibilitychange', () => {
+          if (S.state.audioCtx && S.state.audioCtx.state === 'suspended') {
+            S.state.audioCtx.resume().catch(() => {});
+          }
+          const scrEl = document.getElementById('screenVideo');
+          if (scrEl && scrEl.srcObject && scrEl.paused) scrEl.play().catch(() => {});
+          if (S.els.video && S.els.video.srcObject && S.els.video.paused) S.els.video.play().catch(() => {});
+        });
+
+                const scrBind = [
+          ['btnScrP1', 'btnLocalP1'],
+          ['btnScrM1', 'btnLocalM1'],
+          ['btnScrP2', 'btnLocalP2'],
+          ['btnScrM2', 'btnLocalM2'],
+          ['btnScrServe1', 'btnLocalServe1'],
+          ['btnScrServe2', 'btnLocalServe2'],
+          ['btnScrHand1', 'btnLocalHand1'],
+          ['btnScrHand2', 'btnLocalHand2'],
+          ['btnScrAutoPoint', 'btnAutoScorePoint'],
+          ['btnScrSwitchServe', 'btnAutoSwitchServe'],
+          ['btnScrUndo', 'btnLocalUndo'],
+          ['btnScrLineup', 'btnToggleLineup']
+        ];
+        scrBind.forEach(([scrId, targetId]) => {
+          const sb = document.getElementById(scrId);
+          const tb = document.getElementById(targetId);
+          if (sb && tb) sb.addEventListener('click', () => tb.click());
+        });
+
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', wireScreenAndOverlayControls);
+      } else {
+        wireScreenAndOverlayControls();
+      }
+    })();
+  </script>
+<!-- SCREEN_PIP_BG_SCRIPT_END -->
+<!-- FB_DIRECT_LOGIN_SCRIPT_START -->
+  <script>
+    (function initFacebookDirectLogin() {
+      const FB_APP_ID_KEY = 'pb_live_fb_app_id';
+      const DEFAULT_FB_APP_ID = '3070532169949174';
+      const FB_TOKEN_KEY = 'pb_live_fb_token';
+      const GRAPH_BASE = 'https://graph.facebook.com/v21.0';
+
+      // Nếu cửa sổ hiện tại là popup callback sau khi đăng nhập Facebook (#access_token=...) -> gửi token về cửa sổ chính rồi tự đóng
+      if (window.location.hash && window.location.hash.includes('access_token=')) {
+        try {
+          const hashParams = new URLSearchParams(window.location.hash.slice(1));
+          const tok = hashParams.get('access_token');
+          if (tok) {
+            if (window.opener && !window.opener.closed) {
+              window.opener.postMessage({ type: 'PB_FB_OAUTH_TOKEN', accessToken: tok }, window.location.origin);
+              window.close();
+              return;
+            } else {
+              localStorage.setItem(FB_TOKEN_KEY, tok);
+              history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+          }
+        } catch (e) {}
+      }
+
+      let fbAccessToken = localStorage.getItem(FB_TOKEN_KEY) || '';
+      let fbUserName = '';
+      let fbPages = [];
+      let activeLiveVideoId = '';
+      let activeLiveToken = '';
+
+      function getEls() {
+        return {
+          appIdInput: document.getElementById('fbAppIdInput'),
+          btnLogin: document.getElementById('btnFbDirectLogin'),
+          btnLogout: document.getElementById('btnFbDirectLogout'),
+          statusBadge: document.getElementById('fbAuthStatusBadge'),
+          optionsBox: document.getElementById('fbLoggedInOptions'),
+          targetSel: document.getElementById('fbTargetSelect'),
+          privacySel: document.getElementById('fbPrivacySelect'),
+          titleInput: document.getElementById('fbLiveTitleInput'),
+          autoGoChk: document.getElementById('fbAutoGoLiveChk'),
+          fbUrl: document.getElementById('fbUrl'),
+          fbKey: document.getElementById('fbKey')
+        };
+      }
+
+      function updateAuthUI() {
+        const E = getEls();
+        const loggedIn = Boolean(fbAccessToken);
+        if (E.statusBadge) {
+          E.statusBadge.textContent = loggedIn ? ('✅ ' + (fbUserName || 'Đã đăng nhập')) : 'Chưa đăng nhập';
+          E.statusBadge.className = loggedIn ? 'text-[10px] font-extrabold text-emerald-400' : 'text-[10px] font-bold text-zinc-400';
+        }
+        if (E.btnLogin) E.btnLogin.classList.toggle('hidden', loggedIn);
+        if (E.btnLogout) E.btnLogout.classList.toggle('hidden', !loggedIn);
+        if (E.optionsBox) E.optionsBox.classList.toggle('hidden', !loggedIn);
+      }
+
+      async function graphGet(path, token) {
+        const sep = path.includes('?') ? '&' : '?';
+        const res = await fetch(`${GRAPH_BASE}${path}${sep}access_token=${encodeURIComponent(token)}`);
+        return res.json();
+      }
+
+      async function graphPost(path, paramsObj, token) {
+        const body = new URLSearchParams();
+        Object.entries(paramsObj || {}).forEach(([k, v]) => {
+          if (v !== undefined && v !== null) body.append(k, typeof v === 'string' ? v : JSON.stringify(v));
+        });
+        body.append('access_token', token);
+        const res = await fetch(`${GRAPH_BASE}${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        });
+        return res.json();
+      }
+
+      async function fetchProfileAndPages() {
+        if (!fbAccessToken) return;
+        const E = getEls();
+        try {
+          const me = await graphGet('/me?fields=id,name', fbAccessToken);
+          if (me && me.error) {
+            // Token hết hạn -> xóa để đăng nhập lại
+            fbAccessToken = '';
+            localStorage.removeItem(FB_TOKEN_KEY);
+            updateAuthUI();
+            return;
+          }
+          if (me && me.name) {
+            fbUserName = me.name;
+            updateAuthUI();
+          }
+          const pagesRes = await graphGet('/me/accounts?fields=id,name,access_token', fbAccessToken);
+          fbPages = (pagesRes && Array.isArray(pagesRes.data)) ? pagesRes.data : [];
+          if (E.targetSel) {
+            let opts = `<option value="me">👤 Trang cá nhân (${fbUserName || 'Tường nhà'})</option>`;
+            fbPages.forEach(p => {
+              opts += `<option value="${p.id}">📄 Fanpage: ${p.name}</option>`;
+            });
+            E.targetSel.innerHTML = opts;
+          }
+        } catch (e) {}
+      }
+
+      function handleFbLoginClick() {
+        const E = getEls();
+        const appId = (E.appIdInput && E.appIdInput.value || '').trim() || DEFAULT_FB_APP_ID;
+        if (!appId) {
+          const wrap = document.getElementById('fbAppIdWrap');
+          if (wrap) wrap.classList.remove('hidden');
+          alert('Để mở cửa sổ đăng nhập Facebook bằng Email/SĐT ngay trên web, Meta yêu cầu nhập 1 mã Facebook App ID (tạo miễn phí tại developers.facebook.com). Hoặc bạn có thể dán Khóa luồng trực tiếp ở ô bên dưới!');
+          if (E.appIdInput) E.appIdInput.focus();
+          return;
+        }
+        if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+          alert('Đăng nhập Facebook yêu cầu chạy trên link HTTPS (như https://quanlygiaidau.id.vn).');
+          return;
+        }
+        localStorage.setItem(FB_APP_ID_KEY, appId);
+        if (E.statusBadge) E.statusBadge.textContent = '⏳ Đang mở cửa sổ Facebook...';
+
+        // Mở thẳng trang OAuth chính thức của Facebook (không phụ thuộc connect.facebook.net/sdk.js nên không bao giờ bị Cốc Cốc/AdBlock chặn!)
+        const redirectUri = window.location.origin + window.location.pathname;
+        const oauthUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${encodeURIComponent(appId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=${encodeURIComponent('publish_video,pages_show_list,pages_read_engagement,pages_manage_posts')}`;
+        const popup = window.open(oauthUrl, 'fb_live_oauth', 'width=560,height=680,scrollbars=yes');
+        if (!popup) {
+          updateAuthUI();
+          alert('Trình duyệt đã chặn cửa sổ bật lên (Popup). Vui lòng cho phép mở Popup rồi bấm Đăng nhập FB lại.');
+          return;
+        }
+
+        const watchClose = setInterval(() => {
+          if (popup.closed) {
+            clearInterval(watchClose);
+            if (!fbAccessToken) updateAuthUI();
+          }
+        }, 500);
+      }
+
+      window.addEventListener('message', (ev) => {
+        if (ev.origin !== window.location.origin) return;
+        if (ev.data && ev.data.type === 'PB_FB_OAUTH_TOKEN' && ev.data.accessToken) {
+          fbAccessToken = ev.data.accessToken;
+          localStorage.setItem(FB_TOKEN_KEY, fbAccessToken);
+          updateAuthUI();
+          fetchProfileAndPages();
+          if (window.__STUDIO__ && window.__STUDIO__.showToast) {
+            window.__STUDIO__.showToast('✅ Đã đăng nhập Facebook! Bấm BẮT ĐẦU PHÁT LIVE để tự phát luôn.');
+          }
+        }
+      });
+
+      function handleFbLogoutClick() {
+        fbAccessToken = '';
+        fbUserName = '';
+        fbPages = [];
+        activeLiveVideoId = '';
+        activeLiveToken = '';
+        localStorage.removeItem(FB_TOKEN_KEY);
+        updateAuthUI();
+      }
+
+      window.__FB_DIRECT__ = {
+        isReadyForAutoGoLive: function() {
+          const E = getEls();
+          return Boolean(fbAccessToken && E.autoGoChk && E.autoGoChk.checked);
+        },
+        createLiveVideo: async function() {
+          const E = getEls();
+          if (!fbAccessToken) return false;
+          const targetId = (E.targetSel && E.targetSel.value) || 'me';
+          const pageObj = targetId !== 'me' ? fbPages.find(p => String(p.id) === String(targetId)) : null;
+          const useToken = pageObj ? pageObj.access_token : fbAccessToken;
+
+          const S = window.__STUDIO__ && window.__STUDIO__.state && window.__STUDIO__.state.match;
+          const defaultTitle = S ? `${S.tournament || 'TRỰC TIẾP'} — ${S.team1} vs ${S.team2}` : 'Livestream Trực Tiếp';
+          const title = (E.titleInput && E.titleInput.value.trim()) || defaultTitle;
+          const privacyVal = (E.privacySel && E.privacySel.value) || 'EVERYONE';
+
+          const params = {
+            status: 'LIVE_NOW',
+            title: title,
+            description: S ? `${S.tournament || ''} • ${S.category || ''}`.trim() : ''
+          };
+          if (targetId === 'me') {
+            params.privacy = { value: privacyVal };
+          }
+
+          try {
+            const res = await graphPost(`/${targetId}/live_videos`, params, useToken);
+            if (!res || res.error || !(res.secure_stream_url || res.stream_url)) {
+              const msg = (res && res.error && res.error.message) || 'Không tạo được phiên phát trên Facebook (kiểm tra quyền publish_video của App ID).';
+              alert('Lỗi Facebook Graph API: ' + msg);
+              return false;
+            }
+            activeLiveVideoId = res.id || '';
+            activeLiveToken = useToken;
+            const fullUrl = res.secure_stream_url || res.stream_url;
+            const lastSlash = fullUrl.lastIndexOf('/');
+            if (lastSlash > 8) {
+              if (E.fbUrl) E.fbUrl.value = fullUrl.slice(0, lastSlash + 1);
+              if (E.fbKey) E.fbKey.value = fullUrl.slice(lastSlash + 1);
+            }
+            if (window.__STUDIO__ && window.__STUDIO__.showToast) {
+              window.__STUDIO__.showToast('🔴 Đã tự động mở luồng Live trên Facebook — đang đẩy hình ảnh!');
+            }
+            return true;
+          } catch (err) {
+            alert('Không kết nối được Facebook Graph API: ' + err.message);
+            return false;
+          }
+        },
+        endLiveVideoIfAny: function() {
+          if (activeLiveVideoId && activeLiveToken) {
+            const vid = activeLiveVideoId;
+            const tok = activeLiveToken;
+            activeLiveVideoId = '';
+            activeLiveToken = '';
+            graphPost(`/${vid}`, { end_live_video: 'true' }, tok).catch(() => {});
+          }
+        }
+      };
+
+      function wireFbDirect() {
+        const E = getEls();
+        let savedId = localStorage.getItem(FB_APP_ID_KEY) || DEFAULT_FB_APP_ID;
+        if (savedId === '3070532189949174') { savedId = DEFAULT_FB_APP_ID; localStorage.setItem(FB_APP_ID_KEY, DEFAULT_FB_APP_ID); }
+        if (E.appIdInput && savedId) E.appIdInput.value = savedId;
+        if (E.btnLogin) E.btnLogin.addEventListener('click', handleFbLoginClick);
+        if (E.btnLogout) E.btnLogout.addEventListener('click', handleFbLogoutClick);
+        updateAuthUI();
+        if (fbAccessToken) fetchProfileAndPages();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', wireFbDirect);
+      } else {
+        wireFbDirect();
+      }
+    })();
+  </script>
+<!-- FB_DIRECT_LOGIN_SCRIPT_END -->
 </body>
 </html>

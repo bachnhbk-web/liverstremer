@@ -1,3 +1,4 @@
+const os = require('os');
 const express = require('express');
 const http = require('http');
 const path = require('path');
@@ -117,29 +118,53 @@ wss.on('connection', (ws) => {
           const maxrateK = `${Math.round((bitrate * 1.15) / 1000)}k`;
           const bufsizeK = `${Math.round((bitrate * 1.5) / 1000)}k`;
 
-          // H.264 Ultrafast + Zerolatency chuẩn Facebook/YouTube (Keyframe đúng 2 giây, tương thích FFmpeg 5/6/7/8)
-          const videoArgs = [
-            '-c:v', 'libx264',
-            '-preset', 'ultrafast',
-            '-tune', 'zerolatency',
-            '-pix_fmt', 'yuv420p',
-            '-r', String(fps),
-            '-g', String(gop),
-            '-keyint_min', String(gop),
-            '-sc_threshold', '0',
-            '-b:v', videoBitrateK,
-            '-maxrate', maxrateK,
-            '-bufsize', bufsizeK,
-            '-threads', '4'
-          ];
+          // Tự nhận diện Render Free (CPU thấp) vs Máy tính cá nhân để chống giật và giảm độ trễ tối đa
+          const isLowCpuCloud = Boolean(process.env.RENDER) || (os.cpus().length <= 1);
+          const videoArgs = isLowCpuCloud
+            ? (isH264
+                // Render Free + điện thoại gửi sẵn H.264 -> truyền thẳng (0% CPU video -> KHÔNG GIẬT, độ trễ thấp nhất!)
+                ? ['-c:v', 'copy']
+                // Render Free (0.1 vCPU) + trình duyệt gửi VP8/VP9 -> nén 360p 20fps siêu nhẹ để hết giật lag
+                : [
+                    '-vf', 'scale=-2:360',
+                    '-c:v', 'libx264',
+                    '-preset', 'ultrafast',
+                    '-tune', 'zerolatency',
+                    '-pix_fmt', 'yuv420p',
+                    '-r', '20',
+                    '-g', '40',
+                    '-keyint_min', '40',
+                    '-sc_threshold', '0',
+                    '-b:v', '700k',
+                    '-maxrate', '800k',
+                    '-bufsize', '1000k',
+                    '-threads', '1'
+                  ])
+            : [
+                // Máy tính Windows (nhiều nhân CPU) -> nén H.264 Ultrafast Keyframe đúng 2 giây
+                '-c:v', 'libx264',
+                '-preset', 'ultrafast',
+                '-tune', 'zerolatency',
+                '-pix_fmt', 'yuv420p',
+                '-r', String(fps),
+                '-g', String(gop),
+                '-keyint_min', String(gop),
+                '-sc_threshold', '0',
+                '-b:v', videoBitrateK,
+                '-maxrate', maxrateK,
+                '-bufsize', bufsizeK,
+                '-threads', '4'
+              ];
 
-          const audioArgs = [
-            '-c:a', 'aac',
-            '-b:a', '128k',
-            '-ar', '44100',
-            '-ac', '2',
-            '-af', 'aresample=async=1:min_hard_comp=0.100000:first_pts=0'
-          ];
+          const audioArgs = (isLowCpuCloud && isAac)
+            ? ['-c:a', 'copy']
+            : [
+                '-c:a', 'aac',
+                '-b:a', '128k',
+                '-ar', '44100',
+                '-ac', '2',
+                '-af', 'aresample=async=1:min_hard_comp=0.100000:first_pts=0'
+              ];
 
           const args = [
             '-fflags', '+genpts+nobuffer+discardcorrupt',
@@ -161,7 +186,8 @@ wss.on('connection', (ws) => {
               : ['-flags', '+global_header', '-f', 'tee', outputs.join('|')])
           ];
 
-          sendLog(`Đang phát tới ${rawOutputs.length} nền tảng (H.264 Ultrafast - Keyframe 2 giây)...`, 'success');
+          const modeLabel = isLowCpuCloud ? (isH264 ? 'Render Siêu Mượt H.264 Passthrough - 0% CPU' : 'Render Siêu Nhẹ 360p Chống Giật') : 'PC H.264 Ultrafast - Keyframe 2s';
+          sendLog(`Đang phát tới ${rawOutputs.length} nền tảng (${modeLabel})...`, 'success');
           console.log('[Relay] Spawning ffmpeg ->', rawOutputs.map(u => u.slice(0, 42) + '...').join(', '));
           ffmpeg = spawn('ffmpeg', args);
           ffmpeg._chunksIn = 0;
@@ -210,7 +236,7 @@ wss.on('connection', (ws) => {
       ffmpeg._chunksIn = (ffmpeg._chunksIn || 0) + 1;
       ffmpeg._bytesIn = (ffmpeg._bytesIn || 0) + (data.length || 0);
       // Không bao giờ bỏ qua 15 gói khởi tạo đầu tiên để giữ trọn header video/audio
-      if (ffmpeg._chunksIn > 15 && ffmpeg.stdin.writableLength > 512 * 1024) {
+      if (ffmpeg._chunksIn > 15 && ffmpeg.stdin.writableLength > 256 * 1024) {
         return;
       }
       ffmpeg.stdin.write(data);
